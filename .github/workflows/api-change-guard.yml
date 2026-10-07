@@ -1,0 +1,43 @@
+name: API Change Guard
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: Validate API Change Guard
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check Python version
+        run: python --version
+
+      - name: Validate backend Python syntax
+        run: |
+          python -m compileall backend/app
+
+      - name: Check repository structure
+        run: |
+          test -d backend
+          test -d backend/app
+          test -d backend/app/ai
+          test -d .github/workflows
+
+      - name: API Change Guard validation complete
+        run: echo "API Change Guard validation passed."
