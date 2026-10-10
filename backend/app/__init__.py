@@ -1,8 +1,11 @@
+
 from flask import Flask
 from flask_cors import CORS
 
 from app.config import Config
 from app.routes.health import health_bp
+from app.routes.projects import projects_bp
+from app.routes.specifications import specifications_bp
 
 
 def create_app():
@@ -13,5 +16,7 @@ def create_app():
     CORS(app)
 
     app.register_blueprint(health_bp, url_prefix="/api")
+    app.register_blueprint(projects_bp, url_prefix="/api")
+    app.register_blueprint(specifications_bp, url_prefix="/api")
 
     return app
