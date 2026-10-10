@@ -1,0 +1,11 @@
+﻿openapi: 3.0.3
+info:
+  title: Demo API
+  version: 2.0.0
+paths:
+  /products:
+    get:
+      summary: Get products
+      responses:
+        "200":
+          description: Successful response
