@@ -1,6 +1,4 @@
 
-from pathlib import Path
-
 from app.ai.impact_agent import ImpactAgent
 from app.analyzers.frontend_analyzer import analyze_frontend
 
@@ -24,21 +22,25 @@ class ImpactAnalysisService:
             api_changes=api_change,
         )
 
-        affected_files = [
-            item["file"]
+        # Give the AI filenames together with evidence for each candidate.
+        candidate_files = [
+            {
+                "file": item["file"],
+                "matched_changes": item["matched_changes"],
+                "evidence": item["evidence"],
+            }
             for item in frontend_result["affected_files"]
         ]
 
-        if affected_files:
+        if candidate_files:
             try:
                 ai_analysis = self.impact_agent.analyze(
                     api_change=api_change,
-                    affected_files=affected_files,
+                    affected_files=candidate_files,
                 )
                 ai_status = "completed"
             except Exception as exc:
-                # Keep the static analysis result even if Ollama
-                # is unavailable or returns an error.
+                # Preserve static results if AI analysis fails.
                 ai_analysis = (
                     "AI analysis could not be completed. "
                     f"Reason: {exc}"

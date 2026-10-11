@@ -1,0 +1,8 @@
+﻿{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API Change Guard Test API",
+    "version": "1.0.1"
+  },
+  "paths": {}
+}

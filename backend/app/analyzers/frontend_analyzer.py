@@ -1,4 +1,5 @@
 
+
 import re
 from pathlib import Path
 
@@ -11,12 +12,9 @@ HTTP_METHODS = {
 
 def analyze_frontend(frontend_path, api_changes):
     """
-    Scan Dart files and identify candidates potentially affected
-    by API contract changes.
-
-    This is a lightweight text-based analyzer, not a full Dart parser.
+    Identify Dart files that are candidates for API impact.
+    This is text-based detection, not a full Dart parser.
     """
-
     root = Path(frontend_path).resolve()
 
     if not root.exists() or not root.is_dir():
@@ -24,15 +22,11 @@ def analyze_frontend(frontend_path, api_changes):
 
     changes = api_changes.get("changes", [])
     results = []
-
     dart_files = list(root.rglob("*.dart"))
 
     for dart_file in dart_files:
-        # Skip generated/build-related directories.
         if any(
-            part in {
-                ".dart_tool", "build", ".git", ".idea"
-            }
+            part in {".dart_tool", "build", ".git", ".idea"}
             for part in dart_file.parts
         ):
             continue
@@ -52,28 +46,19 @@ def analyze_frontend(frontend_path, api_changes):
             if not path:
                 continue
 
-            # Find the endpoint string in Dart source.
-            endpoint_pattern = re.escape(path)
-            endpoint_found = re.search(
-                endpoint_pattern, source
-            ) is not None
-
-            # Look for an HTTP method near the endpoint reference.
+            endpoint_found = re.search(re.escape(path), source) is not None
             method_found = False
 
             if method:
-                method_pattern = re.escape(method.lower())
+                endpoint_call_pattern = (
+                    rf"\b{re.escape(method)}\s*"
+                    rf"\(\s*['\"]{re.escape(path)}['\"]"
+                )
                 method_found = re.search(
-                    rf"\b{method_pattern}\b",
-                    source,
-                    re.IGNORECASE
+                    endpoint_call_pattern, source, re.IGNORECASE
                 ) is not None
 
-            # Endpoint additions/removals can matter even when
-            # the HTTP method is not present in the source.
-            if endpoint_found and (
-                method_found or not method
-            ):
+            if endpoint_found and (method_found or not method):
                 matched_changes.append({
                     "type": change.get("type"),
                     "severity": change.get("severity"),
@@ -83,10 +68,34 @@ def analyze_frontend(frontend_path, api_changes):
                 })
 
         if matched_changes:
+            evidence = []
+
+            for line_number, line in enumerate(source.splitlines(), start=1):
+                for change in matched_changes:
+                    path = change.get("path")
+                    method = change.get("method")
+
+                    if not path or path not in line:
+                        continue
+
+                    if method:
+                        pattern = (
+                            rf"\b{re.escape(method)}\s*"
+                            rf"\(\s*['\"]{re.escape(path)}['\"]"
+                        )
+                        if not re.search(pattern, line, re.IGNORECASE):
+                            continue
+
+                    evidence.append({
+                        "line": line_number,
+                        "text": line.strip(),
+                    })
+
             results.append({
                 "file": str(dart_file.relative_to(root)),
                 "absolute_path": str(dart_file),
                 "matched_changes": matched_changes,
+                "evidence": evidence,
             })
 
     return {
