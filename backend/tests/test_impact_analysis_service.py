@@ -151,3 +151,99 @@ def test_service_skips_ai_when_no_candidate_files_are_found(monkeypatch):
     assert "AI analysis was skipped" in result["ai_analysis"]
     assert "does not guarantee" in result["ai_analysis"]
     assert result["frontend_analysis"] == frontend_result
+
+def test_service_reports_empty_ai_response_as_unavailable(monkeypatch):
+    frontend_result = {
+        "affected_files": [
+            {
+                "file": "lib/api/users.dart",
+                "matched_changes": ["/api/users"],
+                "evidence": [
+                    {
+                        "line": 12,
+                        "text": 'client.get("/api/users");',
+                    }
+                ],
+            }
+        ]
+    }
+
+    monkeypatch.setattr(
+        service_module,
+        "analyze_frontend",
+        lambda **kwargs: frontend_result,
+    )
+
+    class EmptyImpactAgent:
+        def analyze(self, api_change, affected_files):
+            return "   "
+
+    monkeypatch.setattr(
+        service_module,
+        "ImpactAgent",
+        EmptyImpactAgent,
+    )
+
+    result = service_module.ImpactAnalysisService().analyze(
+        frontend_path="unused-test-path",
+        api_change={"changes": []},
+    )
+
+    assert result["ai_status"] == "unavailable"
+    assert "empty or invalid response" in result["ai_analysis"]
+    assert result["frontend_analysis"] == frontend_result
+
+def test_service_does_not_treat_uncertain_ai_report_as_confirmed_failure(
+    monkeypatch,
+):
+    frontend_result = {
+        "affected_files": [
+            {
+                "file": "lib/api/users.dart",
+                "matched_changes": ["/api/users"],
+                "evidence": [
+                    {
+                        "line": 12,
+                        "text": 'client.get("/api/users");',
+                    }
+                ],
+            }
+        ]
+    }
+
+    uncertain_report = (
+        "Summary: Impact could not be confirmed.\n"
+        "Findings: The endpoint string matched, but actual usage "
+        "has not been verified.\n"
+        "Suggested fixes: Inspect the call site.\n"
+        "Confidence: Low — evidence is insufficient.\n"
+        "Limitations: Static text matching does not prove runtime failure."
+    )
+
+    monkeypatch.setattr(
+        service_module,
+        "analyze_frontend",
+        lambda **kwargs: frontend_result,
+    )
+
+    class UncertainImpactAgent:
+        def analyze(self, api_change, affected_files):
+            return uncertain_report
+
+    monkeypatch.setattr(
+        service_module,
+        "ImpactAgent",
+        UncertainImpactAgent,
+    )
+
+    result = service_module.ImpactAnalysisService().analyze(
+        frontend_path="unused-test-path",
+        api_change={"changes": []},
+    )
+
+    assert result["ai_status"] == "completed"
+    assert result["ai_analysis"] == uncertain_report
+    assert result["frontend_analysis"] == frontend_result
+    assert "could not be confirmed" in result["ai_analysis"]
+    assert "has not been verified" in result["ai_analysis"]
+

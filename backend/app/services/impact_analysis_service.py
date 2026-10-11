@@ -38,6 +38,9 @@ class ImpactAnalysisService:
                     api_change=api_change,
                     affected_files=candidate_files,
                 )
+                if not isinstance(ai_analysis, str) or not ai_analysis.strip():
+                    raise ValueError("AI returned an empty or invalid response.")
+
                 ai_status = "completed"
             except Exception as exc:
                 # Preserve static results if AI analysis fails.
