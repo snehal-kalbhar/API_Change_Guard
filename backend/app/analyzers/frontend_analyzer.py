@@ -22,15 +22,21 @@ def analyze_frontend(frontend_path, api_changes):
 
     changes = api_changes.get("changes", [])
     results = []
-    dart_files = list(root.rglob("*.dart"))
+    excluded_directories = {".dart_tool", "build", ".git", ".idea"}
+    dart_files = []
 
-    for dart_file in dart_files:
+    for dart_file in root.rglob("*.dart"):
+        relative_path = dart_file.relative_to(root)
+
         if any(
-            part in {".dart_tool", "build", ".git", ".idea"}
-            for part in dart_file.parts
+            part in excluded_directories
+            for part in relative_path.parts[:-1]
         ):
             continue
 
+        dart_files.append(dart_file)
+
+    for dart_file in dart_files:
         try:
             source = dart_file.read_text(encoding="utf-8")
         except (OSError, UnicodeError):

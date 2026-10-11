@@ -57,3 +57,32 @@ def test_unrelated_http_method_does_not_prove_endpoint_usage(tmp_path):
     result = analyze_frontend(tmp_path, api_changes)
 
     assert result["affected_files_count"] == 0
+
+
+def test_dart_files_in_excluded_directories_are_ignored(tmp_path):
+    """Dart files in generated/build directories must not be analyzed."""
+    build_dir = tmp_path / "build"
+    build_dir.mkdir()
+
+    dart_file = build_dir / "generated_api.dart"
+    dart_file.write_text(
+        'client.get("/api/users");\n',
+        encoding="utf-8",
+    )
+
+    api_changes = {
+        "changes": [
+            {
+                "type": "endpoint_removed",
+                "severity": "breaking",
+                "path": "/api/users",
+                "method": "get",
+                "message": "GET /api/users was removed",
+            }
+        ]
+    }
+
+    result = analyze_frontend(tmp_path, api_changes)
+
+    assert result["affected_files_count"] == 0
+    assert result["files_scanned"] == 0
