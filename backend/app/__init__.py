@@ -1,6 +1,7 @@
 
 from flask import Flask
 from flask_cors import CORS
+from app.routes.migration import migration_bp
 
 from app.config import Config
 from app.routes.health import health_bp
@@ -18,5 +19,6 @@ def create_app():
     app.register_blueprint(health_bp, url_prefix="/api")
     app.register_blueprint(projects_bp, url_prefix="/api")
     app.register_blueprint(specifications_bp, url_prefix="/api")
+    app.register_blueprint(migration_bp, url_prefix="/api")
 
     return app
