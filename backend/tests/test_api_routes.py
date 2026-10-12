@@ -1,6 +1,7 @@
 
 import sys
 from pathlib import Path
+from io import BytesIO
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_DIR))
@@ -80,3 +81,88 @@ def test_unknown_project_returns_404(client):
 
     assert response.status_code == 404
     assert response.json["success"] is False
+
+
+def test_compare_uses_absolute_frontend_path(client, tmp_path, monkeypatch):
+    """Comparison should pass an absolute Flutter source path to impact analysis."""
+
+    from app.routes import specifications
+
+    project_response = client.post(
+        "/api/projects",
+        json={
+            "name": "Path Test Project",
+            "description": "Test absolute frontend path",
+            "repository_url": "",
+        },
+    )
+
+    assert project_response.status_code == 201
+    project_id = project_response.json["project"]["id"]
+
+    baseline_spec = b"""
+openapi: 3.0.3
+info:
+  title: Path Test API
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      responses:
+        "200":
+          description: Success
+"""
+
+    baseline_response = client.post(
+        f"/api/projects/{project_id}/baseline",
+        data={"file": (BytesIO(baseline_spec), "baseline.yaml")},
+        content_type="multipart/form-data",
+    )
+
+    assert baseline_response.status_code == 201
+
+    captured = {}
+
+    class FakeImpactAnalysisService:
+        def analyze(self, frontend_path, api_change):
+            captured["frontend_path"] = frontend_path
+            return {"status": "completed"}
+
+    monkeypatch.setattr(
+        specifications,
+        "ImpactAnalysisService",
+        FakeImpactAnalysisService,
+    )
+
+    changed_spec = b"""
+openapi: 3.0.3
+info:
+  title: Path Test API
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      responses:
+        "200":
+          description: Success
+  /orders:
+    get:
+      responses:
+        "200":
+          description: Success
+"""
+
+    compare_response = client.post(
+        f"/api/projects/{project_id}/compare",
+        data={"file": (BytesIO(changed_spec), "updated.yaml")},
+        content_type="multipart/form-data",
+    )
+
+    assert compare_response.status_code == 200
+    assert compare_response.json["success"] is True
+    assert Path(captured["frontend_path"]).is_absolute()
+    assert Path(captured["frontend_path"]) == (
+        Path(specifications.__file__).resolve().parents[3]
+        / "frontend"
+        / "lib"
+    )

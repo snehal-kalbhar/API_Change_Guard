@@ -1,4 +1,6 @@
 
+from pathlib import Path
+
 from flask import Blueprint, jsonify, request
 from werkzeug.utils import secure_filename
 
@@ -190,7 +192,9 @@ def compare_api_specification(project_id):
         }), 400
 
     # Automatically analyze the Flutter source after comparing API specs.
-    frontend_path = "frontend/lib"
+    frontend_path = (
+        Path(__file__).resolve().parents[3] / "frontend" / "lib"
+    )
 
     try:
         service = ImpactAnalysisService()
