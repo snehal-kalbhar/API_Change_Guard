@@ -25,9 +25,7 @@ class ApiClient {
   ) async {
     final response = await http.post(
       Uri.parse('$baseUrl$endpoint'),
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: {'Content-Type': 'application/json'},
       body: jsonEncode(body),
     );
 
@@ -52,7 +50,6 @@ class ApiClient {
     );
 
     final streamedResponse = await request.send();
-
     final response = await http.Response.fromStream(
       streamedResponse,
     );

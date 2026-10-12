@@ -13,32 +13,35 @@ class ProjectService {
   }
 
   // Fetch all registered projects.
-  Future<Map<String, dynamic>> getProjects() async {
+  // Keep the return type expected by main's dashboard.
+  Future<List<Map<String, dynamic>>> getProjects() async {
     final result = await _client.get('/projects');
-    return Map<String, dynamic>.from(result);
+    final projects = result['projects'] as List<dynamic>;
+
+    return projects
+        .map((project) => Map<String, dynamic>.from(project))
+        .toList();
   }
 
-  // Create a new project.
+  // Create a project using main's existing interface.
   Future<Map<String, dynamic>> createProject({
     required String name,
-    String description = '',
-    String repositoryUrl = '',
+    required String baseApiUrl,
+    required String description,
   }) async {
-    final result = await _client.post(
-      '/projects',
-      {
-        'name': name,
-        'description': description,
-        'repository_url': repositoryUrl,
-      },
-    );
-    return Map<String, dynamic>.from(result);
+    final result = await _client.post('/projects', {
+      'name': name.trim(),
+      'description': description.trim(),
+      'repository_url': baseApiUrl.trim(),
+    });
+
+    return Map<String, dynamic>.from(result['project']);
   }
 
   // Fetch one project's details.
   Future<Map<String, dynamic>> getProject(String projectId) async {
     final result = await _client.get('/projects/$projectId');
-    return Map<String, dynamic>.from(result);
+    return Map<String, dynamic>.from(result['project']);
   }
 
   // Upload the initial OpenAPI baseline.
@@ -86,8 +89,7 @@ class ProjectService {
     return Map<String, dynamic>.from(result);
   }
 
-  // Ask the backend to propose a fix for supplied source code.
-  // This does not modify the original file.
+  // Propose a fix without modifying the original source file.
   Future<Map<String, dynamic>> generateFix({
     required String projectId,
     required Map<String, dynamic> apiChange,
