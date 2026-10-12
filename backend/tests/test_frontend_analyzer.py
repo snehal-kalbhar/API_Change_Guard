@@ -169,4 +169,3 @@ def test_missing_endpoint_path_is_ignored_without_false_match(tmp_path):
 
     assert result["affected_files_count"] == 0
     assert result["affected_files"] == []
-

@@ -84,4 +84,3 @@ Run the backend test suite with:
 $env:PYTHONPATH = (Resolve-Path .\backend).Path
 py -3.12 -m pytest .\backend\tests -v
 ```
-

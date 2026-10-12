@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 from app.services import impact_analysis_service as service_module
 
 def test_service_passes_candidate_evidence_to_ai(monkeypatch):
@@ -333,8 +333,8 @@ def test_service_rejects_non_string_ai_response(monkeypatch):
 
     assert result["ai_status"] == "unavailable"
     assert result["frontend_analysis"] == frontend_result
-    
-    
+
+
 def test_service_rejects_invalid_api_change_data(monkeypatch, tmp_path):
     """The service should reject invalid API-change data."""
 

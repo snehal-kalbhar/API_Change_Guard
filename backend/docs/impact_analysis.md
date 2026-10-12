@@ -45,4 +45,3 @@ If AI analysis is unavailable, the service should preserve available frontend an
 \## Limitations
 
 A file not listed as a candidate is not guaranteed to be unaffected. AI-generated suggestions require developer review and testing before implementation.
-
