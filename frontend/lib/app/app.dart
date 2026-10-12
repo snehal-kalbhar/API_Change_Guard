@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'theme.dart';
+import '../providers/project_provider.dart';
 import '../screens/dashboard/dashboard_screen.dart';
 
 class ApiChangeGuardApp extends StatelessWidget {
@@ -8,11 +10,14 @@ class ApiChangeGuardApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'API Change Guard',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
-      home: const DashboardScreen(),
+    return ChangeNotifierProvider(
+      create: (_) => ProjectProvider(),
+      child: MaterialApp(
+        title: 'API Change Guard',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.darkTheme,
+        home: const DashboardScreen(),
+      ),
     );
   }
 }

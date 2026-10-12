@@ -1,6 +1,6 @@
-
 import 'package:flutter/material.dart';
 import '../../services/project_service.dart';
+import '../projects/projects_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -44,11 +44,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _selectPage(String page) {
-    setState(() => selectedPage = page);
-    if (page != 'Dashboard') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$page page coming soon!')),
+    if (page == 'Projects') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const ProjectsScreen()),
       );
+      return;
+    }
+
+    setState(() => selectedPage = page);
+
+    if (page != 'Dashboard') {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$page page coming soon!')));
     }
   }
 
@@ -136,11 +145,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             padding: EdgeInsets.only(left: 12, bottom: 12),
             child: Text(
               'WORKSPACE',
-              style: TextStyle(
-                color: muted,
-                fontSize: 11,
-                letterSpacing: 1.5,
-              ),
+              style: TextStyle(color: muted, fontSize: 11, letterSpacing: 1.5),
             ),
           ),
           _navItem(Icons.dashboard_outlined, 'Dashboard'),
@@ -171,16 +176,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
           decoration: BoxDecoration(
-            color: selected ? purple.withValues(alpha: 0.18) : Colors.transparent,
+            color: selected
+                ? purple.withValues(alpha: 0.18)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
             children: [
-              Icon(
-                icon,
-                size: 20,
-                color: selected ? purple : muted,
-              ),
+              Icon(icon, size: 20, color: selected ? purple : muted),
               const SizedBox(width: 12),
               Text(
                 title,
@@ -250,9 +253,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           end: Alignment.bottomRight,
         ),
       ),
-      child: Row(
+      child: const Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -272,12 +275,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ],
             ),
           ),
-          const SizedBox(width: 20),
-          const Icon(
-            Icons.security,
-            color: Color(0xFFB9A5FF),
-            size: 65,
-          ),
+          SizedBox(width: 20),
+          Icon(Icons.security, color: Color(0xFFB9A5FF), size: 65),
         ],
       ),
     );
@@ -291,16 +290,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
         final cards = [
           _statCard('Projects', '—', Icons.folder_open, purple),
-          _statCard('API Changes', '—', Icons.sync_alt, const Color(0xFF38BDF8)),
-          _statCard('Critical Issues', '—', Icons.warning_amber, const Color(0xFFF87171)),
-          _statCard('Backend', checkingBackend ? 'Checking' : backendConnected ? 'Online' : 'Offline',
-              Icons.cloud_outlined, backendConnected ? const Color(0xFF34D399) : const Color(0xFFFBBF24)),
+          _statCard(
+            'API Changes',
+            '—',
+            Icons.sync_alt,
+            const Color(0xFF38BDF8),
+          ),
+          _statCard(
+            'Critical Issues',
+            '—',
+            Icons.warning_amber,
+            const Color(0xFFF87171),
+          ),
+          _statCard(
+            'Backend',
+            checkingBackend
+                ? 'Checking'
+                : backendConnected
+                ? 'Online'
+                : 'Offline',
+            Icons.cloud_outlined,
+            backendConnected
+                ? const Color(0xFF34D399)
+                : const Color(0xFFFBBF24),
+          ),
         ];
 
         return Wrap(
           spacing: 14,
           runSpacing: 14,
-          children: cards.map((card) => SizedBox(width: cardWidth, child: card)).toList(),
+          children: cards
+              .map((card) => SizedBox(width: cardWidth, child: card))
+              .toList(),
         );
       },
     );
@@ -328,10 +349,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
           const SizedBox(height: 5),
-          Text(
-            title,
-            style: const TextStyle(color: muted, fontSize: 12),
-          ),
+          Text(title, style: const TextStyle(color: muted, fontSize: 12)),
         ],
       ),
     );
@@ -341,14 +359,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final statusColor = checkingBackend
         ? const Color(0xFFFBBF24)
         : backendConnected
-            ? const Color(0xFF34D399)
-            : const Color(0xFFF87171);
+        ? const Color(0xFF34D399)
+        : const Color(0xFFF87171);
 
     final statusText = checkingBackend
         ? 'Checking connection...'
         : backendConnected
-            ? 'Backend Connected'
-            : 'Backend Disconnected';
+        ? 'Backend Connected'
+        : 'Backend Disconnected';
 
     return Container(
       padding: const EdgeInsets.all(22),
@@ -375,7 +393,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   )
                 : Icon(
-                    backendConnected ? Icons.check_circle_outline : Icons.cloud_off,
+                    backendConnected
+                        ? Icons.check_circle_outline
+                        : Icons.cloud_off,
                     color: statusColor,
                     size: 25,
                   ),
@@ -547,10 +567,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Icon(Icons.history, color: muted, size: 38),
                 SizedBox(height: 10),
-                Text(
-                  'No recent activity yet',
-                  style: TextStyle(color: muted),
-                ),
+                Text('No recent activity yet', style: TextStyle(color: muted)),
                 SizedBox(height: 5),
                 Text(
                   'Your API monitoring activity will appear here.',
