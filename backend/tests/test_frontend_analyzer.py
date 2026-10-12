@@ -117,3 +117,56 @@ def test_invalid_change_method_is_rejected(tmp_path):
             tmp_path,
             {"changes": [{"path": "/api/users", "method": 123}]},
         )
+
+def test_multiple_dart_files_matching_same_endpoint_are_reported(tmp_path):
+    """All Dart files with matching endpoint calls should be candidates."""
+    file_one = tmp_path / "users_api.dart"
+    file_two = tmp_path / "profile_api.dart"
+
+    file_one.write_text(
+        'client.get("/api/users");\n',
+        encoding="utf-8",
+    )
+    file_two.write_text(
+        'client.get("/api/users");\n',
+        encoding="utf-8",
+    )
+
+    api_changes = {
+        "changes": [
+            {
+                "type": "endpoint_removed",
+                "severity": "breaking",
+                "path": "/api/users",
+                "method": "get",
+                "message": "GET /api/users was removed",
+            }
+        ]
+    }
+
+    result = analyze_frontend(tmp_path, api_changes)
+
+    reported_files = {
+        item["file"] for item in result["affected_files"]
+    }
+
+    assert result["affected_files_count"] == 2
+    assert reported_files == {"users_api.dart", "profile_api.dart"}
+
+
+def test_missing_endpoint_path_is_ignored_without_false_match(tmp_path):
+    """A change without an endpoint path should not match Dart files."""
+    dart_file = tmp_path / "users_api.dart"
+    dart_file.write_text(
+        'client.get("/api/users");\n',
+        encoding="utf-8",
+    )
+
+    result = analyze_frontend(
+        tmp_path,
+        {"changes": [{"type": "endpoint_removed", "method": "get"}]},
+    )
+
+    assert result["affected_files_count"] == 0
+    assert result["affected_files"] == []
+

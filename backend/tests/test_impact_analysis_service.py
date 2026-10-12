@@ -1,6 +1,5 @@
-
+﻿import pytest
 from app.services import impact_analysis_service as service_module
-
 
 def test_service_passes_candidate_evidence_to_ai(monkeypatch):
     frontend_result = {
@@ -34,7 +33,7 @@ def test_service_passes_candidate_evidence_to_ai(monkeypatch):
                     "Summary: Possible API impact.\n"
                     "Findings: The endpoint matches the candidate file.\n"
                     "Suggested fixes: Inspect and update the API call if needed.\n"
-                    "Confidence: Medium — source evidence requires verification.\n"
+                    "Confidence: Medium - source evidence requires verification.\n"
                     "Limitations: Text matching does not prove runtime failure."
                 )
 
@@ -222,7 +221,7 @@ def test_service_does_not_treat_uncertain_ai_report_as_confirmed_failure(
         "Findings: The endpoint string matched, but actual usage "
         "has not been verified.\n"
         "Suggested fixes: Inspect the call site.\n"
-        "Confidence: Low — evidence is insufficient.\n"
+        "Confidence: Low - evidence is insufficient.\n"
         "Limitations: Static text matching does not prove runtime failure."
     )
 
@@ -334,5 +333,28 @@ def test_service_rejects_non_string_ai_response(monkeypatch):
 
     assert result["ai_status"] == "unavailable"
     assert result["frontend_analysis"] == frontend_result
+    
+    
+def test_service_rejects_invalid_api_change_data(monkeypatch, tmp_path):
+    """The service should reject invalid API-change data."""
+
+    class UnusedImpactAgent:
+        def analyze(self, api_change, affected_files):
+            raise AssertionError("AI must not run for invalid input")
+
+    monkeypatch.setattr(
+        service_module,
+        "ImpactAgent",
+        UnusedImpactAgent,
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="API changes must be a JSON object",
+    ):
+        service_module.ImpactAnalysisService().analyze(
+            frontend_path=str(tmp_path),
+            api_change=[],
+        )
 
 
