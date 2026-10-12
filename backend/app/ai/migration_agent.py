@@ -1,34 +1,71 @@
+
 from app.ai.agent_manager import AgentManager
 
 
 class MigrationAgent:
-
     def __init__(self):
         self.manager = AgentManager()
 
     def generate_fix(
         self,
         api_change: dict,
-        source_code: str
+        source_code: str,
     ) -> str:
+        if not isinstance(source_code, str) or not source_code.strip():
+            raise ValueError("Source code must be a non-empty string.")
 
         prompt = f"""
-You are a code migration agent.
+You are a careful code migration agent.
 
 API change:
-
 {api_change}
 
-Source code:
-
+Original source code:
 {source_code}
 
-Generate the corrected code required to
-adapt the frontend to the API change.
+Task:
+Propose the smallest code change necessary to adapt the source code
+to the specified API change.
 
-Do not modify unrelated functionality.
+Rules:
+1. Modify only code directly necessary for this API change.
+2. Preserve unrelated functionality, naming, formatting, and structure
+   wherever possible.
+3. Do not rewrite the entire file when a smaller change is sufficient.
+4. Do not invent APIs, functions, fields, or requirements.
+5. Preserve existing behavior unrelated to the API change.
+6. Return only the proposed complete source code.
+7. Do not include Markdown fences, explanations, or commentary.
+8. Do not write, overwrite, or modify any files. This is a proposal only.
 
-Return only the proposed corrected code.
+If the supplied information is insufficient to make a safe change,
+do not invent a fix.
+
+Return only the proposed source code.
 """
 
-        return self.manager.ask(prompt)
+        try:
+            response = self.manager.ask(prompt)
+        except Exception as exc:
+            raise RuntimeError(
+                "AI service failed while generating a migration fix."
+            ) from exc
+
+        if not isinstance(response, str):
+            raise ValueError(
+                "Invalid AI response: expected source code as a string."
+            )
+
+        proposed_code = response.strip()
+
+        if not proposed_code:
+            raise ValueError(
+                "Invalid AI response: generated source code is empty."
+            )
+
+        if proposed_code.startswith("```") or proposed_code.endswith("```"):
+            raise ValueError(
+                "Invalid AI response: Markdown code fences are not allowed."
+            )
+
+        return proposed_code
