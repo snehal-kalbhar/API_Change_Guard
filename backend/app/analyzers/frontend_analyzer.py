@@ -20,7 +20,35 @@ def analyze_frontend(frontend_path, api_changes):
     if not root.exists() or not root.is_dir():
         raise ValueError(f"Frontend directory does not exist: {root}")
 
+    if not isinstance(api_changes, dict):
+        raise ValueError("API changes must be a JSON object.")
+
     changes = api_changes.get("changes", [])
+    if not isinstance(changes, list):
+        raise ValueError("'changes' must be a list.")
+
+    for index, change in enumerate(changes):
+        if not isinstance(change, dict):
+            raise ValueError(
+                f"Change at index {index} must be an object."
+            )
+
+        path = change.get("path")
+        if path is not None and (
+            not isinstance(path, str) or not path.strip()
+        ):
+            raise ValueError(
+                f"Change at index {index} has an invalid path."
+            )
+
+        method = change.get("method")
+        if method is not None and (
+            not isinstance(method, str) or not method.strip()
+        ):
+            raise ValueError(
+                f"Change at index {index} has an invalid method."
+            )
+
     results = []
     excluded_directories = {".dart_tool", "build", ".git", ".idea"}
     dart_files = []
