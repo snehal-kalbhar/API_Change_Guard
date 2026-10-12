@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+import pytest
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_DIR))
@@ -86,3 +87,33 @@ def test_dart_files_in_excluded_directories_are_ignored(tmp_path):
 
     assert result["affected_files_count"] == 0
     assert result["files_scanned"] == 0
+
+def test_non_object_api_changes_are_rejected(tmp_path):
+    with pytest.raises(ValueError, match="API changes must be a JSON object"):
+        analyze_frontend(tmp_path, [])
+
+
+def test_non_list_changes_are_rejected(tmp_path):
+    with pytest.raises(ValueError, match="'changes' must be a list"):
+        analyze_frontend(tmp_path, {"changes": {}})
+
+
+def test_non_object_change_entry_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="Change at index 0 must be an object"):
+        analyze_frontend(tmp_path, {"changes": ["invalid"]})
+
+
+def test_invalid_change_path_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="invalid path"):
+        analyze_frontend(
+            tmp_path,
+            {"changes": [{"path": "   ", "method": "get"}]},
+        )
+
+
+def test_invalid_change_method_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="invalid method"):
+        analyze_frontend(
+            tmp_path,
+            {"changes": [{"path": "/api/users", "method": 123}]},
+        )
