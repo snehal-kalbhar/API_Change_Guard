@@ -61,4 +61,25 @@ def test_verification_agent_rejects_invalid_response(monkeypatch):
 
     assert result.startswith("REJECTED")
     assert "not verified" in result
+
+def test_verification_agent_rejects_when_ai_service_fails(monkeypatch):
+    def fail_ask(self, prompt):
+        raise ConnectionError("AI service unavailable")
+
+    monkeypatch.setattr(
+        verification_module.AgentManager,
+        "ask",
+        fail_ask,
+    )
+
+    agent = verification_module.VerificationAgent()
+
+    result = agent.verify(
+        api_change={"changes": []},
+        original_code='client.get("/api/users")',
+        fixed_code='client.get("/api/v2/users")',
+    )
+
+    assert result.startswith("REJECTED")
+    assert "AI service unavailable" in result
     
