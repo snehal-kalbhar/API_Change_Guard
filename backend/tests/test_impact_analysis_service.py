@@ -30,7 +30,13 @@ def test_service_passes_candidate_evidence_to_ai(monkeypatch):
         def analyze(self, api_change, affected_files):
             received["api_change"] = api_change
             received["affected_files"] = affected_files
-            return "Mock AI report"
+            return (
+                    "Summary: Possible API impact.\n"
+                    "Findings: The endpoint matches the candidate file.\n"
+                    "Suggested fixes: Inspect and update the API call if needed.\n"
+                    "Confidence: Medium — source evidence requires verification.\n"
+                    "Limitations: Text matching does not prove runtime failure."
+                )
 
     monkeypatch.setattr(
         service_module,
@@ -67,7 +73,7 @@ def test_service_passes_candidate_evidence_to_ai(monkeypatch):
         }
     ]
     assert result["ai_status"] == "completed"
-    assert result["ai_analysis"] == "Mock AI report"
+    assert result["ai_analysis"].startswith("Summary: Possible API impact.")
 
 
 def test_service_reports_ai_failure_without_losing_frontend_results(
@@ -246,4 +252,87 @@ def test_service_does_not_treat_uncertain_ai_report_as_confirmed_failure(
     assert result["frontend_analysis"] == frontend_result
     assert "could not be confirmed" in result["ai_analysis"]
     assert "has not been verified" in result["ai_analysis"]
+
+def test_service_rejects_incomplete_ai_report(monkeypatch):
+    frontend_result = {
+        "affected_files": [
+            {
+                "file": "lib/api/users.dart",
+                "matched_changes": ["/api/users"],
+                "evidence": [
+                    {
+                        "line": 12,
+                        "text": 'client.get("/api/users");',
+                    }
+                ],
+            }
+        ]
+    }
+
+    monkeypatch.setattr(
+        service_module,
+        "analyze_frontend",
+        lambda **kwargs: frontend_result,
+    )
+
+    class IncompleteImpactAgent:
+        def analyze(self, api_change, affected_files):
+            return "The API may have changed. Please inspect the frontend."
+
+    monkeypatch.setattr(
+        service_module,
+        "ImpactAgent",
+        IncompleteImpactAgent,
+    )
+
+    result = service_module.ImpactAnalysisService().analyze(
+        frontend_path="unused-test-path",
+        api_change={"changes": []},
+    )
+
+    assert result["ai_status"] == "unavailable"
+    assert result["frontend_analysis"] == frontend_result
+    assert "incomplete" in result["ai_analysis"].lower()
+
+
+def test_service_rejects_non_string_ai_response(monkeypatch):
+    frontend_result = {
+        "affected_files": [
+            {
+                "file": "lib/api/users.dart",
+                "matched_changes": ["/api/users"],
+                "evidence": [
+                    {
+                        "line": 12,
+                        "text": 'client.get("/api/users");',
+                    }
+                ],
+            }
+        ]
+    }
+
+    monkeypatch.setattr(
+        service_module,
+        "analyze_frontend",
+        lambda **kwargs: frontend_result,
+    )
+
+    class InvalidImpactAgent:
+        def analyze(self, api_change, affected_files):
+            return {"summary": "Possible impact"}
+
+    monkeypatch.setattr(
+        service_module,
+        "ImpactAgent",
+        InvalidImpactAgent,
+    )
+
+    result = service_module.ImpactAnalysisService().analyze(
+        frontend_path="unused-test-path",
+        api_change={"changes": []},
+    )
+
+    assert result["ai_status"] == "unavailable"
+    assert result["frontend_analysis"] == frontend_result
+
 
