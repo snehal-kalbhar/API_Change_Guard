@@ -35,7 +35,14 @@ Follow it with a short explanation.
 Do not use VERIFIED if you are uncertain.
 """
 
-        response = self.manager.ask(prompt)
+        try:
+            response = self.manager.ask(prompt)
+        except Exception as exc:
+            return (
+                "REJECTED\n"
+                f"AI service unavailable: {exc}. "
+                "The fix was not verified."
+            )
 
         if not isinstance(response, str) or not response.strip():
             return "REJECTED\nInvalid or empty verification response."
@@ -50,6 +57,7 @@ Do not use VERIFIED if you are uncertain.
             )
 
         explanation = "\n".join(lines[1:]).strip()
+
         if not explanation:
             return (
                 "REJECTED\n"
