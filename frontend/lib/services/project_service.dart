@@ -12,8 +12,7 @@ class ProjectService {
     return Map<String, dynamic>.from(result);
   }
 
-  // Fetch all registered projects.
-  // Keep the return type expected by main's dashboard.
+  // Fetch all registered projects for the dashboard.
   Future<List<Map<String, dynamic>>> getProjects() async {
     final result = await _client.get('/projects');
     final projects = result['projects'] as List<dynamic>;
@@ -23,7 +22,7 @@ class ProjectService {
         .toList();
   }
 
-  // Create a project using main's existing interface.
+  // Create a project using the dashboard's expected interface.
   Future<Map<String, dynamic>> createProject({
     required String name,
     required String baseApiUrl,

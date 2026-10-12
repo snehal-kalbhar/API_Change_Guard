@@ -1,6 +1,6 @@
-
 import 'package:flutter/material.dart';
 import '../../services/project_service.dart';
+import '../projects/projects_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -19,6 +19,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   static const surface = Color(0xFF151E32);
   static const purple = Color(0xFF8B5CF6);
   static const muted = Color(0xFF94A3B8);
+  static const borderColor = Color(0xFF293248);
 
   @override
   void initState() {
@@ -29,13 +30,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _checkBackend() async {
     try {
       await ProjectService().healthCheck();
+
       if (!mounted) return;
+
       setState(() {
         backendConnected = true;
         checkingBackend = false;
       });
     } catch (_) {
       if (!mounted) return;
+
       setState(() {
         backendConnected = false;
         checkingBackend = false;
@@ -44,12 +48,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _selectPage(String page) {
-    setState(() => selectedPage = page);
-    if (page != 'Dashboard') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$page page coming soon!')),
-      );
+    if (page == 'Projects') {
+      setState(() => selectedPage = page);
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const ProjectsScreen(),
+        ),
+      ).then((_) {
+        if (mounted) {
+          setState(() => selectedPage = 'Dashboard');
+        }
+      });
+
+      return;
     }
+
+    // Other pages will be connected when their screens are ready.
+    // Do not show misleading "Coming soon" SnackBars.
+    setState(() => selectedPage = page);
   }
 
   @override
@@ -100,7 +118,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Container(
       width: 235,
       color: sidebar,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 28,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -148,12 +169,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _navItem(Icons.compare_arrows, 'API Changes'),
           _navItem(Icons.history, 'History'),
           const Spacer(),
-          const Divider(color: Color(0xFF293248)),
+          const Divider(color: borderColor),
           _navItem(Icons.settings_outlined, 'Settings'),
           const SizedBox(height: 10),
           const Text(
             'SECURE YOUR APIs',
-            style: TextStyle(color: muted, fontSize: 10),
+            style: TextStyle(
+              color: muted,
+              fontSize: 10,
+            ),
           ),
         ],
       ),
@@ -169,9 +193,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
         borderRadius: BorderRadius.circular(10),
         onTap: () => _selectPage(title),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 13,
+          ),
           decoration: BoxDecoration(
-            color: selected ? purple.withValues(alpha: 0.18) : Colors.transparent,
+            color: selected
+                ? purple.withValues(alpha: 0.18)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
@@ -186,7 +215,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 title,
                 style: TextStyle(
                   color: selected ? Colors.white : muted,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+                  fontWeight: selected
+                      ? FontWeight.w600
+                      : FontWeight.normal,
                 ),
               ),
             ],
@@ -214,23 +245,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
               SizedBox(height: 6),
               Text(
                 'Monitor your APIs and detect breaking changes.',
-                style: TextStyle(color: muted, fontSize: 14),
+                style: TextStyle(
+                  color: muted,
+                  fontSize: 14,
+                ),
               ),
             ],
           ),
         ),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 13,
+            vertical: 10,
+          ),
           decoration: BoxDecoration(
             color: surface,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFF293248)),
+            border: Border.all(color: borderColor),
           ),
           child: const Row(
             children: [
-              Icon(Icons.notifications_none, color: Colors.white, size: 20),
+              Icon(
+                Icons.notifications_none,
+                color: Colors.white,
+                size: 20,
+              ),
               SizedBox(width: 8),
-              Text('Notifications', style: TextStyle(color: Colors.white)),
+              Text(
+                'Notifications',
+                style: TextStyle(color: Colors.white),
+              ),
             ],
           ),
         ),
@@ -245,14 +289,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         gradient: const LinearGradient(
-          colors: [Color(0xFF29215A), Color(0xFF172B49)],
+          colors: [
+            Color(0xFF29215A),
+            Color(0xFF172B49),
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
       ),
-      child: Row(
+      child: const Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -267,13 +314,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 SizedBox(height: 10),
                 Text(
                   'Track API changes, review impact, and keep your integrations safe.',
-                  style: TextStyle(color: Color(0xFFD1D5F0), fontSize: 14),
+                  style: TextStyle(
+                    color: Color(0xFFD1D5F0),
+                    fontSize: 14,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 20),
-          const Icon(
+          SizedBox(width: 20),
+          Icon(
             Icons.security,
             color: Color(0xFFB9A5FF),
             size: 65,
@@ -287,32 +337,64 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final count = constraints.maxWidth < 650 ? 2 : 4;
-        final cardWidth = (constraints.maxWidth - (count - 1) * 14) / count;
+        final cardWidth =
+            (constraints.maxWidth - (count - 1) * 14) / count;
 
         final cards = [
-          _statCard('Projects', '—', Icons.folder_open, purple),
-          _statCard('API Changes', '—', Icons.sync_alt, const Color(0xFF38BDF8)),
-          _statCard('Critical Issues', '—', Icons.warning_amber, const Color(0xFFF87171)),
-          _statCard('Backend', checkingBackend ? 'Checking' : backendConnected ? 'Online' : 'Offline',
-              Icons.cloud_outlined, backendConnected ? const Color(0xFF34D399) : const Color(0xFFFBBF24)),
+          _statCard(
+            'Total Projects',
+            '—',
+            Icons.folder_open,
+            purple,
+          ),
+          _statCard(
+            'API Changes Detected',
+            '—',
+            Icons.sync_alt,
+            const Color(0xFF38BDF8),
+          ),
+          _statCard(
+            'Breaking Changes',
+            '—',
+            Icons.warning_amber,
+            const Color(0xFFFBBF24),
+          ),
+          _statCard(
+            'Critical Issues',
+            '—',
+            Icons.error_outline,
+            const Color(0xFFF87171),
+          ),
         ];
 
         return Wrap(
           spacing: 14,
           runSpacing: 14,
-          children: cards.map((card) => SizedBox(width: cardWidth, child: card)).toList(),
+          children: cards
+              .map(
+                (card) => SizedBox(
+                  width: cardWidth,
+                  child: card,
+                ),
+              )
+              .toList(),
         );
       },
     );
   }
 
-  Widget _statCard(String title, String value, IconData icon, Color accent) {
+  Widget _statCard(
+    String title,
+    String value,
+    IconData icon,
+    Color accent,
+  ) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFF293248)),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -330,7 +412,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 5),
           Text(
             title,
-            style: const TextStyle(color: muted, fontSize: 12),
+            style: const TextStyle(
+              color: muted,
+              fontSize: 12,
+            ),
           ),
         ],
       ),
@@ -355,7 +440,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF293248)),
+        border: Border.all(color: borderColor),
       ),
       child: Row(
         children: [
@@ -375,7 +460,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   )
                 : Icon(
-                    backendConnected ? Icons.check_circle_outline : Icons.cloud_off,
+                    backendConnected
+                        ? Icons.check_circle_outline
+                        : Icons.cloud_off,
                     color: statusColor,
                     size: 25,
                   ),
@@ -394,15 +481,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(statusText, style: TextStyle(color: statusColor)),
+                Text(
+                  statusText,
+                  style: TextStyle(color: statusColor),
+                ),
               ],
             ),
           ),
           OutlinedButton.icon(
-            onPressed: () {
-              setState(() => checkingBackend = true);
-              _checkBackend();
-            },
+            onPressed: checkingBackend
+                ? null
+                : () {
+                    setState(() => checkingBackend = true);
+                    _checkBackend();
+                  },
             icon: const Icon(Icons.refresh, size: 18),
             label: const Text('Check again'),
           ),
@@ -427,7 +519,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         LayoutBuilder(
           builder: (context, constraints) {
             final count = constraints.maxWidth < 600 ? 1 : 3;
-            final width = (constraints.maxWidth - (count - 1) * 14) / count;
+            final width =
+                (constraints.maxWidth - (count - 1) * 14) / count;
 
             return Wrap(
               spacing: 14,
@@ -488,7 +581,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           padding: const EdgeInsets.all(19),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: const Color(0xFF293248)),
+            border: Border.all(color: borderColor),
           ),
           child: Row(
             children: [
@@ -508,12 +601,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const SizedBox(height: 6),
                     Text(
                       subtitle,
-                      style: const TextStyle(color: muted, fontSize: 12),
+                      style: const TextStyle(
+                        color: muted,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_ios, color: muted, size: 14),
+              const Icon(
+                Icons.arrow_forward_ios,
+                color: muted,
+                size: 14,
+              ),
             ],
           ),
         ),
@@ -528,7 +628,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF293248)),
+        border: Border.all(color: borderColor),
       ),
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -545,7 +645,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Center(
             child: Column(
               children: [
-                Icon(Icons.history, color: muted, size: 38),
+                Icon(
+                  Icons.history,
+                  color: muted,
+                  size: 38,
+                ),
                 SizedBox(height: 10),
                 Text(
                   'No recent activity yet',
@@ -554,7 +658,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 SizedBox(height: 5),
                 Text(
                   'Your API monitoring activity will appear here.',
-                  style: TextStyle(color: muted, fontSize: 12),
+                  style: TextStyle(
+                    color: muted,
+                    fontSize: 12,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ],
