@@ -6,23 +6,43 @@ from app.analyzers.frontend_analyzer import analyze_frontend
 class ImpactAnalysisService:
     """Connect frontend candidate detection with AI impact analysis."""
 
+    REQUIRED_SECTIONS = [
+        "Summary",
+        "Findings",
+        "Suggested fixes",
+        "Confidence",
+        "Limitations",
+    ]
+
     def __init__(self):
         self.impact_agent = ImpactAgent()
 
+    def _validate_ai_report(self, report):
+        """Check that the AI report contains all required sections."""
+        if not isinstance(report, str) or not report.strip():
+            raise ValueError("AI returned an empty or invalid response.")
+
+        missing_sections = [
+            section
+            for section in self.REQUIRED_SECTIONS
+            if not any(
+                line.strip().lower().startswith(section.lower() + ":")
+                for line in report.splitlines()
+            )
+        ]
+
+        if missing_sections:
+            raise ValueError(
+                "AI report is incomplete. Missing sections: "
+                + ", ".join(missing_sections)
+            )
+
     def analyze(self, frontend_path, api_change):
-        """
-        Analyze candidate Dart files for the supplied API change report.
-
-        api_change must contain the 'changes' list returned by
-        detect_api_changes().
-        """
-
         frontend_result = analyze_frontend(
             frontend_path=frontend_path,
             api_changes=api_change,
         )
 
-        # Give the AI filenames together with evidence for each candidate.
         candidate_files = [
             {
                 "file": item["file"],
@@ -38,12 +58,11 @@ class ImpactAnalysisService:
                     api_change=api_change,
                     affected_files=candidate_files,
                 )
-                if not isinstance(ai_analysis, str) or not ai_analysis.strip():
-                    raise ValueError("AI returned an empty or invalid response.")
 
+                self._validate_ai_report(ai_analysis)
                 ai_status = "completed"
+
             except Exception as exc:
-                # Preserve static results if AI analysis fails.
                 ai_analysis = (
                     "AI analysis could not be completed. "
                     f"Reason: {exc}"
