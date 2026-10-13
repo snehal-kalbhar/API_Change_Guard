@@ -121,8 +121,8 @@ paths:
 
     assert compare_data["success"] is True
     assert compare_data["project_id"] == project_id
-    assert compare_data["baseline_version"] == "3.0.3"
-    assert compare_data["new_spec_version"] == "3.0.3"
+    assert compare_data["baseline_version"] == "1.0.0"
+    assert compare_data["new_spec_version"] == "2.0.0"
     assert "report" in compare_data
     assert "impact_analysis" in compare_data
 

@@ -5,6 +5,12 @@ from app.services.project_service import (
     create_project,
     get_all_projects,
     get_project_by_id,
+    save_project_source,
+)
+from app.services.project_detector import detect_project_technologies
+from app.services.source_upload_service import (
+    SourceUploadError,
+    save_project_zip,
 )
 
 projects_bp = Blueprint("projects", __name__)
@@ -98,3 +104,78 @@ def get_project(project_id):
         "success": True,
         "project": project,
     }), 200
+
+
+@projects_bp.route("/projects/<project_id>/source", methods=["POST"])
+def upload_project_source(project_id):
+    """Upload and extract a supported frontend project ZIP."""
+    try:
+        project = get_project_by_id(project_id)
+    except (OSError, RuntimeError):
+        return jsonify({
+            "success": False,
+            "error": "Could not read project storage.",
+        }), 500
+
+    if not project:
+        return jsonify({
+            "success": False,
+            "error": "Project not found.",
+        }), 404
+
+    uploaded_file = request.files.get("file")
+
+    if not uploaded_file or not uploaded_file.filename:
+        return jsonify({
+            "success": False,
+            "error": "Please select a ZIP file using the 'file' field.",
+        }), 400
+
+    try:
+        result = save_project_zip(project_id, uploaded_file)
+
+        detection = detect_project_technologies(
+            result["source_path"]
+        )
+
+        metadata = {
+            "type": "zip",
+            "source_path": result["source_path"],
+            "dart_file_count": result["dart_file_count"],
+            "source_file_count": detection["source_file_count"],
+            "detected_technologies": detection[
+                "detected_technologies"
+            ],
+        }
+
+        saved_project = save_project_source(project_id, metadata)
+
+        if saved_project is None:
+            return jsonify({
+                "success": False,
+                "error": "Could not save project source metadata.",
+            }), 500
+
+        return jsonify({
+            "success": True,
+            "message": "Project source uploaded successfully.",
+            "project_id": project_id,
+            "source_type": "zip",
+            "source_file_count": detection["source_file_count"],
+            "dart_file_count": result["dart_file_count"],
+            "detected_technologies": detection[
+                "detected_technologies"
+            ],
+        }), 201
+
+    except SourceUploadError as exc:
+        return jsonify({
+            "success": False,
+            "error": str(exc),
+        }), 400
+
+    except (OSError, RuntimeError):
+        return jsonify({
+            "success": False,
+            "error": "Could not process or save the uploaded project.",
+        }), 500

@@ -1,6 +1,12 @@
-
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.services.project_detector import detect_project_technologies
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND_DIR))
 
 # Allow Python to locate the backend application.
 BACKEND_DIR = Path(__file__).resolve().parents[1]

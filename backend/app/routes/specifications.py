@@ -115,8 +115,6 @@ def upload_baseline(project_id):
         },
     }), 201
 
-
-
 @specifications_bp.post("/projects/<project_id>/compare")
 def compare_api_specification(project_id):
     """Compare a new OpenAPI specification with the saved baseline."""
@@ -191,41 +189,54 @@ def compare_api_specification(project_id):
             "error": str(exc)
         }), 400
 
-    # Automatically analyze the Flutter source after comparing API specs.
+    # Analyze the source project uploaded by the frontend developer.
+    source_metadata = project.get("source")
     frontend_path = (
-        Path(__file__).resolve().parents[3] / "frontend" / "lib"
+        source_metadata.get("source_path")
+        if isinstance(source_metadata, dict)
+        else None
     )
 
-    try:
-        service = ImpactAnalysisService()
-        impact_result = service.analyze(
-            frontend_path=frontend_path,
-            api_change=report,
-        )
-    except ValueError as exc:
+    if not frontend_path or not Path(frontend_path).is_dir():
         impact_result = {
             "status": "unavailable",
-            "message": str(exc),
+            "message": (
+                "Upload a frontend project ZIP before running impact analysis, "
+                "or re-upload it if its extracted source directory is missing."
+            ),
         }
-    except Exception:
-        impact_result = {
-            "status": "unavailable",
-            "message": "Frontend impact analysis could not be completed.",
-        }
+    else:
+        try:
+            service = ImpactAnalysisService()
+            impact_result = service.analyze(
+                frontend_path=frontend_path,
+                api_change=report,
+            )
+        except ValueError as exc:
+            impact_result = {
+                "status": "unavailable",
+                "message": str(exc),
+            }
+        except Exception:
+            impact_result = {
+                "status": "unavailable",
+                "message": (
+                    "Frontend impact analysis could not be completed."
+                ),
+            }
+
     return jsonify({
         "success": True,
         "project_id": project_id,
         "baseline_version": baseline["version"],
         "new_spec_version": (
-            new_spec.get("openapi") or new_spec.get("swagger")
+            new_spec.get("info", {}).get("version")
+            or new_spec.get("openapi")
+            or new_spec.get("swagger")
         ),
         "report": report,
         "impact_analysis": impact_result,
     }), 200
-
-
-
-
 
 @specifications_bp.post("/projects/<project_id>/impact-analysis")
 def analyze_frontend_impact(project_id):

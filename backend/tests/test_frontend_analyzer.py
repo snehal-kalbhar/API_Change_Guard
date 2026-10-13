@@ -169,3 +169,52 @@ def test_missing_endpoint_path_is_ignored_without_false_match(tmp_path):
 
     assert result["affected_files_count"] == 0
     assert result["affected_files"] == []
+
+
+def test_javascript_api_endpoint_is_detected(tmp_path):
+    source_file = tmp_path / "users.js"
+    source_file.write_text(
+        'client.get("/api/users");\n',
+        encoding="utf-8",
+    )
+
+    result = analyze_frontend(
+        tmp_path,
+        {"changes": [{"path": "/api/users", "method": "get"}]},
+    )
+
+    assert result["affected_files_count"] == 1
+    assert result["affected_files"][0]["file"] == "users.js"
+    assert result["affected_files"][0]["evidence"][0]["line"] == 1
+
+
+def test_typescript_api_endpoint_is_detected(tmp_path):
+    source_file = tmp_path / "users.ts"
+    source_file.write_text(
+        'axios.get("/api/users");\n',
+        encoding="utf-8",
+    )
+
+    result = analyze_frontend(
+        tmp_path,
+        {"changes": [{"path": "/api/users", "method": "get"}]},
+    )
+
+    assert result["affected_files_count"] == 1
+    assert result["affected_files"][0]["file"] == "users.ts"
+
+
+def test_python_api_endpoint_is_detected(tmp_path):
+    source_file = tmp_path / "users.py"
+    source_file.write_text(
+        'requests.get("/api/users")\n',
+        encoding="utf-8",
+    )
+
+    result = analyze_frontend(
+        tmp_path,
+        {"changes": [{"path": "/api/users", "method": "get"}]},
+    )
+
+    assert result["affected_files_count"] == 1
+    assert result["affected_files"][0]["file"] == "users.py"

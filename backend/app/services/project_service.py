@@ -89,3 +89,15 @@ def save_project_baseline(project_id, baseline):
             return project
 
     return None
+
+def save_project_source(project_id, source_metadata):
+    """Save uploaded source metadata for an existing project."""
+    projects = _read_projects()
+
+    for project in projects:
+        if project["id"] == project_id:
+            project["source"] = source_metadata
+            _write_projects(projects)
+            return project
+
+    return None
