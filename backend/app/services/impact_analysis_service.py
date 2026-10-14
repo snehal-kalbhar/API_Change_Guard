@@ -1,4 +1,4 @@
-
+import re
 from app.ai.impact_agent import ImpactAgent
 from app.analyzers.frontend_analyzer import analyze_frontend
 
@@ -17,8 +17,9 @@ class ImpactAnalysisService:
     def __init__(self):
         self.impact_agent = ImpactAgent()
 
-    def _validate_ai_report(self, report):
-        """Check that the AI report contains all required sections."""
+
+    def _validate_ai_report(self, report, candidate_files=None):
+        """Validate report sections and references to source files."""
         if not isinstance(report, str) or not report.strip():
             raise ValueError("AI returned an empty or invalid response.")
 
@@ -35,6 +36,33 @@ class ImpactAnalysisService:
             raise ValueError(
                 "AI report is incomplete. Missing sections: "
                 + ", ".join(missing_sections)
+            )
+
+        # Reject source-file paths not supplied by the frontend analyzer.
+        allowed_files = {
+            item["file"].replace("\\", "/").removeprefix("./").lower()
+            for item in (candidate_files or [])
+        }
+
+        reported_files = set(
+            re.findall(
+                r"(?<![\w.-])(?:[\w.-]+[\\/])*[\w.-]+\."
+                r"(?:dart|js|jsx|mjs|cjs|ts|tsx|mts|cts|py)\b",
+                report,
+                flags=re.IGNORECASE,
+            )
+        )
+
+        unsupported_files = {
+            path.replace("\\", "/").removeprefix("./").lower()
+            for path in reported_files
+        } - allowed_files
+
+        if unsupported_files:
+            raise ValueError(
+                "AI report mentions files not identified by the "
+                "frontend analyzer: "
+                + ", ".join(sorted(unsupported_files))
             )
 
     def analyze(self, frontend_path, api_change):
@@ -59,7 +87,7 @@ class ImpactAnalysisService:
                     affected_files=candidate_files,
                 )
 
-                self._validate_ai_report(ai_analysis)
+                self._validate_ai_report(ai_analysis, candidate_files)
                 ai_status = "completed"
 
             except Exception as exc:
