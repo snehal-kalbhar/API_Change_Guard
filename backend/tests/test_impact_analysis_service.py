@@ -358,3 +358,49 @@ def test_service_rejects_invalid_api_change_data(monkeypatch, tmp_path):
         )
 
 
+def test_service_rejects_ai_report_with_unsupported_filename(monkeypatch):
+    frontend_result = {
+        "affected_files": [
+            {
+                "file": "lib/api/users.dart",
+                "matched_changes": ["/api/users"],
+                "evidence": [
+                    {
+                        "line": 12,
+                        "text": 'client.get("/api/users");',
+                    }
+                ],
+            }
+        ]
+    }
+
+    monkeypatch.setattr(
+        service_module,
+        "analyze_frontend",
+        lambda **kwargs: frontend_result,
+    )
+
+    class HallucinatingImpactAgent:
+        def analyze(self, api_change, affected_files):
+            return (
+                "Summary: Possible API impact.\n"
+                "Findings: lib/admin.dart is affected by the change.\n"
+                "Suggested fixes: Inspect the API call.\n"
+                "Confidence: Low - requires verification.\n"
+                "Limitations: Text matching cannot prove runtime failure."
+            )
+
+    monkeypatch.setattr(
+        service_module,
+        "ImpactAgent",
+        HallucinatingImpactAgent,
+    )
+
+    result = service_module.ImpactAnalysisService().analyze(
+        frontend_path="unused-test-path",
+        api_change={"changes": []},
+    )
+
+    assert result["ai_status"] == "unavailable"
+    assert "lib/admin.dart" in result["ai_analysis"]
+    assert result["frontend_analysis"] == frontend_result
