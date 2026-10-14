@@ -70,7 +70,7 @@ class ImpactAnalysisService:
                 ai_status = "unavailable"
         else:
             ai_analysis = (
-                "No Dart files matched the changed endpoint paths. "
+                "No supported source files matched the changed endpoint paths. "
                 "AI analysis was skipped because there are no "
                 "candidate files. This does not guarantee that "
                 "the frontend is unaffected."

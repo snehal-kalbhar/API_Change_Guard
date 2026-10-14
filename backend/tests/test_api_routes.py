@@ -84,9 +84,17 @@ def test_unknown_project_returns_404(client):
 
 
 def test_compare_uses_absolute_frontend_path(client, tmp_path, monkeypatch):
-    """Comparison should pass an absolute Flutter source path to impact analysis."""
+    """Comparison should analyze the uploaded frontend source directory."""
+    import zipfile
 
     from app.routes import specifications
+    from app.services import source_upload_service
+
+    monkeypatch.setattr(
+        source_upload_service,
+        "WORKSPACE",
+        tmp_path / "source_projects",
+    )
 
     project_response = client.post(
         "/api/projects",
@@ -99,6 +107,21 @@ def test_compare_uses_absolute_frontend_path(client, tmp_path, monkeypatch):
 
     assert project_response.status_code == 201
     project_id = project_response.json["project"]["id"]
+
+    source_zip = BytesIO()
+    with zipfile.ZipFile(source_zip, "w") as archive:
+        archive.writestr(
+            "lib/api_client.dart",
+            'client.get("/users");\n',
+        )
+    source_zip.seek(0)
+
+    upload_response = client.post(
+        f"/api/projects/{project_id}/source",
+        data={"file": (source_zip, "frontend.zip")},
+        content_type="multipart/form-data",
+    )
+    assert upload_response.status_code == 201
 
     baseline_spec = b"""
 openapi: 3.0.3
@@ -118,7 +141,6 @@ paths:
         data={"file": (BytesIO(baseline_spec), "baseline.yaml")},
         content_type="multipart/form-data",
     )
-
     assert baseline_response.status_code == 201
 
     captured = {}
@@ -160,9 +182,161 @@ paths:
 
     assert compare_response.status_code == 200
     assert compare_response.json["success"] is True
-    assert Path(captured["frontend_path"]).is_absolute()
-    assert Path(captured["frontend_path"]) == (
-        Path(specifications.__file__).resolve().parents[3]
-        / "frontend"
-        / "lib"
+
+    saved_project_response = client.get(
+        f"/api/projects/{project_id}"
     )
+    assert saved_project_response.status_code == 200
+
+    expected_path = Path(
+        saved_project_response.json["project"]["source"]["source_path"]
+    ).resolve()
+
+    assert Path(captured["frontend_path"]).is_absolute()
+    assert Path(captured["frontend_path"]).resolve() == expected_path
+
+
+def test_upload_javascript_project_returns_detected_technology(
+    client, tmp_path, monkeypatch
+):
+    """ZIP upload should return detected technology and source-file count."""
+    import zipfile
+
+    from app.services import source_upload_service
+
+    monkeypatch.setattr(
+        source_upload_service,
+        "WORKSPACE",
+        tmp_path / "source_projects",
+    )
+
+    project_response = client.post(
+        "/api/projects",
+        json={
+            "name": "JavaScript Upload Test",
+            "description": "Test technology detection",
+            "repository_url": "",
+        },
+    )
+
+    assert project_response.status_code == 201
+    project_id = project_response.json["project"]["id"]
+
+    zip_buffer = BytesIO()
+
+    with zipfile.ZipFile(zip_buffer, "w") as archive:
+        archive.writestr("package.json", '{"name": "test-app"}')
+        archive.writestr(
+            "src/App.jsx",
+            "export default function App() { return null; }",
+        )
+
+    zip_buffer.seek(0)
+
+    response = client.post(
+        f"/api/projects/{project_id}/source",
+        data={
+            "file": (
+                zip_buffer,
+                "javascript-project.zip",
+            )
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 201
+    assert response.json["success"] is True
+    assert response.json["source_file_count"] == 1
+    assert response.json["dart_file_count"] == 0
+    assert "javascript" in response.json["detected_technologies"]
+
+    saved_project = client.get(
+        f"/api/projects/{project_id}"
+    )
+
+    assert saved_project.status_code == 200
+    assert saved_project.json["project"]["source"]["source_file_count"] == 1
+    assert (
+        "javascript"
+        in saved_project.json["project"]["source"]["detected_technologies"]
+    )
+
+
+def test_upload_python_project_returns_detected_technology(
+    client, tmp_path, monkeypatch
+):
+    """ZIP upload should also support Python projects."""
+    import zipfile
+
+    from app.services import source_upload_service
+
+    monkeypatch.setattr(
+        source_upload_service,
+        "WORKSPACE",
+        tmp_path / "source_projects",
+    )
+
+    project_response = client.post(
+        "/api/projects",
+        json={
+            "name": "Python Upload Test",
+            "description": "Test Python technology detection",
+            "repository_url": "",
+        },
+    )
+
+    assert project_response.status_code == 201
+    project_id = project_response.json["project"]["id"]
+    import zipfile
+
+    from app.services import source_upload_service
+
+    monkeypatch.setattr(
+        source_upload_service,
+        "WORKSPACE",
+        tmp_path / "source_projects",
+    )
+
+    source_zip = BytesIO()
+
+    with zipfile.ZipFile(source_zip, "w") as archive:
+        archive.writestr(
+            "lib/api_client.dart",
+            'client.get("/users");\n',
+        )
+
+    source_zip.seek(0)
+
+    upload_response = client.post(
+        f"/api/projects/{project_id}/source",
+        data={
+            "file": (source_zip, "frontend.zip"),
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert upload_response.status_code == 201
+
+    zip_buffer = BytesIO()
+
+    with zipfile.ZipFile(zip_buffer, "w") as archive:
+        archive.writestr("requirements.txt", "flask\n")
+        archive.writestr("app.py", "def main():\n    pass\n")
+
+    zip_buffer.seek(0)
+
+    response = client.post(
+        f"/api/projects/{project_id}/source",
+        data={
+            "file": (
+                zip_buffer,
+                "python-project.zip",
+            )
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 201
+    assert response.json["success"] is True
+    assert response.json["source_file_count"] == 1
+    assert "python" in response.json["detected_technologies"]

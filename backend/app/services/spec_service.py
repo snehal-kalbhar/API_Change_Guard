@@ -39,7 +39,11 @@ def create_baseline(project, spec, filename):
             "This project already has a baseline. Replacing it is not allowed."
         )
 
-    version = spec.get("openapi") or spec.get("swagger")
+    version = (
+        spec.get("info", {}).get("version")
+        or spec.get("openapi")
+        or spec.get("swagger")
+    )
 
     return {
         "filename": filename,

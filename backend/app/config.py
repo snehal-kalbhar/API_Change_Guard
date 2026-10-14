@@ -28,3 +28,7 @@ class Config:
         "GITHUB_WEBHOOK_SECRET",
         ""
     )
+
+    MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # 10 MB ZIP upload limit
+    MAX_SOURCE_FILES = 2000
+    MAX_EXTRACTED_SIZE = 50 * 1024 * 1024  # 50 MB extracted limit

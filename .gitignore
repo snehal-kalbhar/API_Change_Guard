@@ -29,5 +29,5 @@ build/
 .DS_Store
 Thumbs.db
 
-# Local backend runtime data
-/backend/data/projects.json
+# Local backend runtime data and uploaded projects
+/backend/data/
