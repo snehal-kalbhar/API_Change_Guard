@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../models/project_model.dart';
 import '../../providers/project_provider.dart';
 import 'add_project_screen.dart';
+import '../fix_input_screen.dart';
 
 class ProjectsScreen extends StatefulWidget {
   const ProjectsScreen({super.key});
@@ -91,6 +92,14 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             trailing: const Icon(Icons.chevron_right),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => FixInputScreen(project: project),
+                                ),
+                              );
+                            },
                           ),
                         );
                       },

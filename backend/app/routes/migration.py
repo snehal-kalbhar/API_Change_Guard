@@ -1,4 +1,3 @@
-
 from flask import Blueprint, jsonify, request
 
 from app.services.project_service import get_project_by_id
@@ -68,7 +67,8 @@ def generate_fix(project_id):
             fixed_code=proposed_code,
         )
 
-    except Exception:
+    except Exception as exc:
+        print("Generate-fix error:", repr(exc), flush=True)
         return jsonify({
             "success": False,
             "error": (
