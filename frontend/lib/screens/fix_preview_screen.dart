@@ -1,7 +1,9 @@
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/project_provider.dart';
+import '../utils/download_helper.dart';
 
 class FixPreviewScreen extends StatefulWidget {
   final String projectId;
@@ -34,9 +36,12 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
   static const Color amber = Color(0xFFFBBF24);
 
   bool _loading = false;
+  bool _downloading = false;
+
   String? _error;
   String? _proposedCode;
   String? _verificationExplanation;
+
   String _verdict = 'NOT RUN';
   bool? _originalCodeModified;
 
@@ -79,17 +84,21 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
       if (!mounted) return;
 
       final verification = result['verification'];
+
       final verdict = verification is Map
           ? verification['verdict']?.toString().toUpperCase()
           : null;
 
       final proposed = result['proposed_code'];
+
       final explanation = verification is Map
           ? verification['explanation']?.toString()
           : null;
 
       setState(() {
-        if (result['success'] == true && proposed is String) {
+        if (result['success'] == true &&
+            proposed is String &&
+            proposed.trim().isNotEmpty) {
           _proposedCode = proposed;
         } else {
           _error = result['error']?.toString() ??
@@ -103,6 +112,7 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
         }
 
         _verificationExplanation = explanation;
+
         _originalCodeModified =
             result['original_code_modified'] is bool
                 ? result['original_code_modified'] as bool
@@ -112,7 +122,8 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
       if (!mounted) return;
 
       setState(() {
-        _error = 'Unable to generate fix. Check backend connection.\n$error';
+        _error =
+            'Unable to generate fix. Check backend connection.\n$error';
         _verdict = 'NOT RUN';
       });
     } finally {
@@ -120,6 +131,57 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
         setState(() => _loading = false);
       }
     }
+  }
+
+  Future<void> _downloadFix() async {
+    final code = _proposedCode;
+
+    if (code == null || code.trim().isEmpty) {
+      _showMessage('Generate a fix before downloading.');
+      return;
+    }
+
+    final originalName = widget.filePath
+        .split(RegExp(r'[/\\]'))
+        .last
+        .trim();
+
+    final safeName = originalName
+        .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+
+    final fileName = safeName.isEmpty
+        ? 'fixed_code.txt'
+        : 'fixed_$safeName';
+
+    setState(() => _downloading = true);
+
+    try {
+      final downloaded = await downloadTextFile(fileName, code);
+
+      if (!mounted) return;
+
+      _showMessage(
+        downloaded
+            ? 'Fixed code download started.'
+            : 'Download is not supported on this platform.',
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      _showMessage('Download failed: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _downloading = false);
+      }
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message)),
+      );
   }
 
   Color get _verdictColor {
@@ -135,6 +197,8 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final explanation = _verificationExplanation?.trim();
+
     return Scaffold(
       backgroundColor: background,
       appBar: AppBar(
@@ -168,9 +232,15 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
+
                   _warningCard(),
+
                   const SizedBox(height: 20),
-                  Row(
+
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
                     children: [
                       const Text(
                         'Verification status',
@@ -179,17 +249,19 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(width: 12),
                       _statusBadge(_verdict, _verdictColor),
                     ],
                   ),
+
                   const SizedBox(height: 12),
-                  if (_verificationExplanation != null &&
-                      _verificationExplanation!.isNotEmpty)
-                    _messageCard(
-                      _verificationExplanation!,
-                      _verdictColor,
-                    ),
+
+                  _messageCard(
+                    explanation != null && explanation.isNotEmpty
+                        ? explanation
+                        : 'No explanation was returned by the backend.',
+                    _verdictColor,
+                  ),
+
                   if (_originalCodeModified == false) ...[
                     const SizedBox(height: 10),
                     _messageCard(
@@ -197,6 +269,7 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
                       green,
                     ),
                   ],
+
                   if (_originalCodeModified == true) ...[
                     const SizedBox(height: 10),
                     _messageCard(
@@ -205,11 +278,14 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
                       red,
                     ),
                   ],
+
                   if (_error != null) ...[
                     const SizedBox(height: 16),
                     _messageCard(_error!, red),
                   ],
+
                   const SizedBox(height: 24),
+
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final before = _codePanel(
@@ -245,17 +321,53 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
                       );
                     },
                   ),
+
                   const SizedBox(height: 24),
-                  Row(
+
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       OutlinedButton.icon(
                         onPressed: () => Navigator.pop(context),
                         icon: const Icon(Icons.arrow_back),
                         label: const Text('Back'),
                       ),
-                      const Spacer(),
+
                       FilledButton.icon(
-                        onPressed: _loading ? null : _generateFix,
+                        onPressed: _proposedCode == null ||
+                                _loading ||
+                                _downloading
+                            ? null
+                            : _downloadFix,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: green,
+                          foregroundColor: const Color(0xFF0B1020),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 16,
+                          ),
+                        ),
+                        icon: _downloading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.download),
+                        label: Text(
+                          _downloading ? 'Downloading...' : 'Download Fix',
+                        ),
+                      ),
+
+                      FilledButton.icon(
+                        onPressed: _loading || _downloading
+                            ? null
+                            : _generateFix,
                         style: FilledButton.styleFrom(
                           backgroundColor: purple,
                           foregroundColor: Colors.white,
@@ -279,7 +391,9 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
                       ),
                     ],
                   ),
+
                   const SizedBox(height: 12),
+
                   const Text(
                     'Review and test the proposed code before using it. '
                     'A VERIFIED status does not replace your own testing.',
@@ -322,7 +436,10 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
 
   Widget _statusBadge(String text, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 7,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
