@@ -101,6 +101,8 @@ def test_generate_fix_returns_proposal_and_verification(
     )
     assert response.json["verification"]["verdict"] == "VERIFIED"
     assert response.json["original_code_modified"] is False
+    assert response.json["validation"]["status"] == "not_run"
+    assert "have not been run" in response.json["validation"]["message"]
 
 
 def test_generate_fix_rejects_invalid_json(client, project_id):

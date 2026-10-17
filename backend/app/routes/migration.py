@@ -101,6 +101,13 @@ def generate_fix(project_id):
             "verdict": verdict,
             "explanation": explanation,
         },
+        "validation": {
+            "status": "not_run",
+            "message": (
+                "Automated syntax, compilation, and functional tests "
+                "have not been run on this proposal."
+            ),
+        },
         "original_code_modified": False,
         "message": (
             "Proposed fix generated and reviewed. "
