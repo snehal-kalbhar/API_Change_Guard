@@ -31,8 +31,10 @@ class ProjectProvider extends ChangeNotifier {
             (project) => ProjectModel(
               id: project['id']?.toString() ?? '',
               name: project['name']?.toString() ?? '',
-              baseApiUrl: project['repository_url']?.toString() ?? '',
-              description: project['description']?.toString() ?? '',
+              baseApiUrl:
+                  project['repository_url']?.toString() ?? '',
+              description:
+                  project['description']?.toString() ?? '',
               createdAt: DateTime.tryParse(
                     project['created_at']?.toString() ?? '',
                   ) ??
@@ -87,7 +89,8 @@ class ProjectProvider extends ChangeNotifier {
           baseApiUrl:
               project['repository_url']?.toString() ?? cleanUrl,
           description:
-              project['description']?.toString() ?? description.trim(),
+              project['description']?.toString() ??
+                  description.trim(),
           createdAt: DateTime.tryParse(
                 project['created_at']?.toString() ?? '',
               ) ??
@@ -101,6 +104,27 @@ class ProjectProvider extends ChangeNotifier {
       _errorMessage = 'Unable to save project: $error';
       notifyListeners();
       return false;
+    }
+  }
+
+  // Generate a proposed fix through the existing service.
+  // The original source code is not modified by this method.
+  Future<Map<String, dynamic>> generateFix({
+    required String projectId,
+    required Map<String, dynamic> apiChange,
+    required String sourceCode,
+  }) async {
+    _errorMessage = null;
+
+    try {
+      return await _service.generateFix(
+        projectId: projectId,
+        apiChange: apiChange,
+        sourceCode: sourceCode,
+      );
+    } catch (error) {
+      _errorMessage = 'Unable to generate fix: $error';
+      rethrow;
     }
   }
 }

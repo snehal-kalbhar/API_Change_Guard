@@ -1,4 +1,3 @@
-
 from flask import Blueprint, jsonify, request
 
 from app.services.project_service import get_project_by_id
@@ -68,7 +67,8 @@ def generate_fix(project_id):
             fixed_code=proposed_code,
         )
 
-    except Exception:
+    except Exception as exc:
+        print("Generate-fix error:", repr(exc), flush=True)
         return jsonify({
             "success": False,
             "error": (
@@ -100,6 +100,14 @@ def generate_fix(project_id):
         "verification": {
             "verdict": verdict,
             "explanation": explanation,
+            "method": "ai_review",
+        },
+        "technical_validation": {
+            "status": "not_run",
+            "message": (
+                "No compiler, analyzer, formatter, or test suite "
+                "was run on the proposed code."
+            ),
         },
         "validation": {
             "status": "not_run",
@@ -110,7 +118,8 @@ def generate_fix(project_id):
         },
         "original_code_modified": False,
         "message": (
-            "Proposed fix generated and reviewed. "
+            "Proposed fix generated and reviewed by AI. "
+            "Technical validation has not been performed. "
             "Review and test the code before using it."
         ),
     }), 200

@@ -56,11 +56,12 @@ def test_generate_fix_rejects_non_string_response(monkeypatch, response):
         "print('hello')\n```",
     ],
 )
-def test_generate_fix_rejects_markdown_fences(monkeypatch, response):
+def test_generate_fix_removes_markdown_fences(monkeypatch, response):
     agent = make_agent(monkeypatch, response=response)
 
-    with pytest.raises(ValueError, match="Markdown"):
-        agent.generate_fix(API_CHANGE, SOURCE_CODE)
+    result = agent.generate_fix(API_CHANGE, SOURCE_CODE)
+
+    assert result == "print('hello')"
 
 
 def test_generate_fix_wraps_ai_service_failure(monkeypatch):

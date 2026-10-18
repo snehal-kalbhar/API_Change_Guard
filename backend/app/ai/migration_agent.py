@@ -62,10 +62,19 @@ Return only the proposed source code.
             raise ValueError(
                 "Invalid AI response: generated source code is empty."
             )
+        lines = proposed_code.splitlines()
 
-        if proposed_code.startswith("```") or proposed_code.endswith("```"):
+        if lines and lines[0].strip().startswith("```"):
+            lines = lines[1:]
+
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+
+        proposed_code = "\n".join(lines).strip()
+
+        if not proposed_code:
             raise ValueError(
-                "Invalid AI response: Markdown code fences are not allowed."
+                "Invalid AI response: generated source code is empty."
             )
 
         return proposed_code
