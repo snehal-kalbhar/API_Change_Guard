@@ -93,7 +93,6 @@ def test_generate_fix_returns_proposal_and_verification(
         f"/api/projects/{project_id}/generate-fix",
         json=valid_payload,
     )
-
     assert response.status_code == 200
     assert response.json["success"] is True
     assert response.json["proposed_code"] == (
@@ -101,10 +100,10 @@ def test_generate_fix_returns_proposal_and_verification(
     )
     assert response.json["verification"]["verdict"] == "VERIFIED"
     assert response.json["original_code_modified"] is False
-    assert response.json["verification"]["method"] == "ai_review"
-    assert response.json["technical_validation"]["status"] == "not_run"
-    assert "not been performed" in response.json["message"]
-
+    assert "explanation" in response.json["verification"]
+    assert response.json["validation"]["status"] == "not_run"
+    assert "have not been run" in response.json["validation"]["message"]
+    assert "Review and test the code before using it." in response.json["message"]
 
 def test_generate_fix_rejects_invalid_json(client, project_id):
     response = client.post(
