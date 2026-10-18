@@ -47,28 +47,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  void _selectPage(String page) {
-    if (page == 'Projects') {
-      setState(() => selectedPage = page);
 
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const ProjectsScreen(),
-        ),
-      ).then((_) {
-        if (mounted) {
-          setState(() => selectedPage = 'Dashboard');
-        }
-      });
-
-      return;
-    }
-
-    // Other pages will be connected when their screens are ready.
-    // Do not show misleading "Coming soon" SnackBars.
+void _selectPage(String page) {
+  if (page == 'Projects' || page == 'API Changes') {
     setState(() => selectedPage = page);
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ProjectsScreen(),
+      ),
+    ).then((_) {
+      if (mounted) {
+        setState(() => selectedPage = 'Dashboard');
+      }
+    });
+
+    return;
   }
+
+  setState(() => selectedPage = page);
+}
 
   @override
   Widget build(BuildContext context) {

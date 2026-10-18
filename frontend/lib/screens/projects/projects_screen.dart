@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../models/project_model.dart';
 import '../../providers/project_provider.dart';
 import 'add_project_screen.dart';
+import 'project_comparison_screen.dart';
 import '../fix_input_screen.dart';
 
 class ProjectsScreen extends StatefulWidget {
@@ -26,13 +27,33 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     });
   }
 
+  void _openFixPreview(ProjectModel project) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FixInputScreen(project: project),
+      ),
+    );
+  }
+
+  void _openApiComparison(ProjectModel project) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProjectComparisonScreen(project: project),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ProjectProvider>();
     final List<ProjectModel> projects = provider.projects;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Projects')),
+      appBar: AppBar(
+        title: const Text('My Projects'),
+      ),
       body: provider.isLoading && projects.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : provider.errorMessage != null && projects.isEmpty
@@ -91,14 +112,15 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            trailing: const Icon(Icons.chevron_right),
+                            trailing: IconButton(
+                              tooltip: 'Compare API',
+                              icon: const Icon(Icons.compare_arrows),
+                              onPressed: () {
+                                _openApiComparison(project);
+                              },
+                            ),
                             onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => FixInputScreen(project: project),
-                                ),
-                              );
+                              _openFixPreview(project);
                             },
                           ),
                         );
@@ -109,7 +131,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => const AddProjectScreen(),
+              builder: (_) => const AddProjectScreen(),
             ),
           );
         },
