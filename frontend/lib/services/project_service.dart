@@ -1,6 +1,4 @@
 
-import 'dart:io';
-
 import '../core/network/api_client.dart';
 
 class ProjectService {
@@ -43,30 +41,36 @@ class ProjectService {
     return Map<String, dynamic>.from(result['project']);
   }
 
+
   // Upload the initial OpenAPI baseline.
   Future<Map<String, dynamic>> uploadBaseline({
     required String projectId,
-    required File file,
+    required List<int> bytes,
+    required String fileName,
   }) async {
-    final result = await _client.uploadFile(
+    final result = await _client.uploadBytes(
       '/projects/$projectId/baseline',
-      file,
+      bytes: bytes,
+      fileName: fileName,
     );
+
     return Map<String, dynamic>.from(result);
   }
 
   // Compare a new OpenAPI specification with the baseline.
   Future<Map<String, dynamic>> compareSpecification({
     required String projectId,
-    required File file,
+    required List<int> bytes,
+    required String fileName,
   }) async {
-    final result = await _client.uploadFile(
+    final result = await _client.uploadBytes(
       '/projects/$projectId/compare',
-      file,
+      bytes: bytes,
+      fileName: fileName,
     );
+
     return Map<String, dynamic>.from(result);
   }
-
   // Analyze frontend code for potentially affected files.
   Future<Map<String, dynamic>> analyzeImpact({
     required String projectId,

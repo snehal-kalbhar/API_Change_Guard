@@ -1,6 +1,5 @@
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -32,20 +31,22 @@ class ApiClient {
     return _handleResponse(response);
   }
 
-  // POST request with file upload
-  Future<dynamic> uploadFile(
-    String endpoint,
-    File file,
-  ) async {
+  // POST request with file bytes (supports Flutter Web)
+  Future<dynamic> uploadBytes(
+    String endpoint, {
+    required List<int> bytes,
+    required String fileName,
+  }) async {
     final request = http.MultipartRequest(
       'POST',
       Uri.parse('$baseUrl$endpoint'),
     );
 
     request.files.add(
-      await http.MultipartFile.fromPath(
+      http.MultipartFile.fromBytes(
         'file',
-        file.path,
+        bytes,
+        filename: fileName,
       ),
     );
 
