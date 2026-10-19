@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import '../../services/project_service.dart';
 import '../projects/projects_screen.dart';
@@ -47,27 +48,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  void _selectPage(String page) {
+    if (page == 'Projects' || page == 'API Changes') {
+      setState(() => selectedPage = page);
 
-void _selectPage(String page) {
-  if (page == 'Projects' || page == 'API Changes') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const ProjectsScreen(),
+        ),
+      ).then((_) {
+        if (mounted) {
+          setState(() => selectedPage = 'Dashboard');
+        }
+      });
+
+      return;
+    }
+
     setState(() => selectedPage = page);
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const ProjectsScreen(),
-      ),
-    ).then((_) {
-      if (mounted) {
-        setState(() => selectedPage = 'Dashboard');
-      }
-    });
-
-    return;
   }
-
-  setState(() => selectedPage = page);
-}
 
   @override
   Widget build(BuildContext context) {
@@ -210,13 +210,17 @@ void _selectPage(String page) {
                 color: selected ? purple : muted,
               ),
               const SizedBox(width: 12),
-              Text(
-                title,
-                style: TextStyle(
-                  color: selected ? Colors.white : muted,
-                  fontWeight: selected
-                      ? FontWeight.w600
-                      : FontWeight.normal,
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected ? Colors.white : muted,
+                    fontWeight: selected
+                        ? FontWeight.w600
+                        : FontWeight.normal,
+                  ),
                 ),
               ),
             ],
