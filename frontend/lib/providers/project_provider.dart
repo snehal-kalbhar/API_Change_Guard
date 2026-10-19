@@ -106,6 +106,26 @@ class ProjectProvider extends ChangeNotifier {
       return false;
     }
   }
+    // Upload a frontend project ZIP through the service.
+  Future<Map<String, dynamic>> uploadProjectSource({
+    required String projectId,
+    required List<int> bytes,
+    required String fileName,
+  }) async {
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      return await _service.uploadProjectSource(
+        projectId: projectId,
+        bytes: bytes,
+        fileName: fileName,
+      );
+    } catch (error) {
+      _errorMessage = 'Unable to upload project source: $error';
+      rethrow;
+    }
+  }
 
   // Generate a proposed fix through the existing service.
   // The original source code is not modified by this method.

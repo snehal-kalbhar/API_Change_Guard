@@ -1,12 +1,13 @@
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/project_model.dart';
 import '../../providers/project_provider.dart';
+import '../fix_input_screen.dart';
 import 'add_project_screen.dart';
 import 'project_comparison_screen.dart';
-import '../fix_input_screen.dart';
 
 class ProjectsScreen extends StatefulWidget {
   const ProjectsScreen({super.key});
@@ -45,6 +46,59 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     );
   }
 
+  Future<void> _uploadSourceZip(ProjectModel project) async {
+    final projectProvider = context.read<ProjectProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['zip'],
+      );
+
+      if (files.isEmpty || !mounted) return;
+
+      final file = files.single;
+      final bytes = await file.readAsBytes();
+
+      if (!mounted) return;
+
+      if (bytes.isEmpty) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Unable to read the selected ZIP file.'),
+          ),
+        );
+        return;
+      }
+
+      final response = await projectProvider.uploadProjectSource(
+        projectId: project.id,
+        bytes: bytes,
+        fileName: file.name,
+      );
+
+      if (!mounted) return;
+
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            response['message']?.toString() ??
+                'Source ZIP uploaded successfully.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('ZIP upload failed: $error'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ProjectProvider>();
@@ -55,7 +109,9 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         title: const Text('My Projects'),
       ),
       body: provider.isLoading && projects.isEmpty
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: CircularProgressIndicator(),
+            )
           : provider.errorMessage != null && projects.isEmpty
               ? Center(
                   child: Column(
@@ -112,12 +168,24 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            trailing: IconButton(
-                              tooltip: 'Compare API',
-                              icon: const Icon(Icons.compare_arrows),
-                              onPressed: () {
-                                _openApiComparison(project);
-                              },
+                            trailing: Wrap(
+                              spacing: 8,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Upload Source ZIP',
+                                  icon: const Icon(Icons.folder_zip),
+                                  onPressed: () {
+                                    _uploadSourceZip(project);
+                                  },
+                                ),
+                                IconButton(
+                                  tooltip: 'Compare API',
+                                  icon: const Icon(Icons.compare_arrows),
+                                  onPressed: () {
+                                    _openApiComparison(project);
+                                  },
+                                ),
+                              ],
                             ),
                             onTap: () {
                               _openFixPreview(project);
