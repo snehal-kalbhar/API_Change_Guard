@@ -47,27 +47,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  void _selectPage(String page) {
+    if (page == 'Projects' || page == 'API Changes') {
+      setState(() => selectedPage = page);
 
-void _selectPage(String page) {
-  if (page == 'Projects' || page == 'API Changes') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const ProjectsScreen()),
+      ).then((_) {
+        if (mounted) {
+          setState(() => selectedPage = 'Dashboard');
+        }
+      });
+
+      return;
+    }
+
     setState(() => selectedPage = page);
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const ProjectsScreen(),
-      ),
-    ).then((_) {
-      if (mounted) {
-        setState(() => selectedPage = 'Dashboard');
-      }
-    });
-
-    return;
   }
-
-  setState(() => selectedPage = page);
-}
 
   @override
   Widget build(BuildContext context) {
@@ -117,10 +114,7 @@ void _selectPage(String page) {
     return Container(
       width: 235,
       color: sidebar,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 28,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -156,11 +150,7 @@ void _selectPage(String page) {
             padding: EdgeInsets.only(left: 12, bottom: 12),
             child: Text(
               'WORKSPACE',
-              style: TextStyle(
-                color: muted,
-                fontSize: 11,
-                letterSpacing: 1.5,
-              ),
+              style: TextStyle(color: muted, fontSize: 11, letterSpacing: 1.5),
             ),
           ),
           _navItem(Icons.dashboard_outlined, 'Dashboard'),
@@ -173,10 +163,7 @@ void _selectPage(String page) {
           const SizedBox(height: 10),
           const Text(
             'SECURE YOUR APIs',
-            style: TextStyle(
-              color: muted,
-              fontSize: 10,
-            ),
+            style: TextStyle(color: muted, fontSize: 10),
           ),
         ],
       ),
@@ -192,6 +179,7 @@ void _selectPage(String page) {
         borderRadius: BorderRadius.circular(10),
         onTap: () => _selectPage(title),
         child: Container(
+          width: double.infinity,
           padding: const EdgeInsets.symmetric(
             horizontal: 12,
             vertical: 13,
@@ -204,19 +192,18 @@ void _selectPage(String page) {
           ),
           child: Row(
             children: [
-              Icon(
-                icon,
-                size: 20,
-                color: selected ? purple : muted,
-              ),
+              Icon(icon, size: 20, color: selected ? purple : muted),
               const SizedBox(width: 12),
-              Text(
-                title,
-                style: TextStyle(
-                  color: selected ? Colors.white : muted,
-                  fontWeight: selected
-                      ? FontWeight.w600
-                      : FontWeight.normal,
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected ? Colors.white : muted,
+                    fontWeight:
+                        selected ? FontWeight.w600 : FontWeight.normal,
+                  ),
                 ),
               ),
             ],
@@ -226,109 +213,117 @@ void _selectPage(String page) {
     );
   }
 
+
+
   Widget _buildHeader() {
-    return Row(
-      children: [
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Security Dashboard',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 27,
-                  fontWeight: FontWeight.bold,
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 650;
+
+        final heading = const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Security Dashboard',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 27,
+                fontWeight: FontWeight.bold,
               ),
-              SizedBox(height: 6),
-              Text(
-                'Monitor your APIs and detect breaking changes.',
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 14,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 13,
-            vertical: 10,
-          ),
+            ),
+            SizedBox(height: 6),
+            Text(
+              'Monitor your APIs and detect breaking changes.',
+              style: TextStyle(color: muted, fontSize: 14),
+            ),
+          ],
+        );
+
+        final notifications = Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
           decoration: BoxDecoration(
             color: surface,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: borderColor),
           ),
           child: const Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.notifications_none,
-                color: Colors.white,
-                size: 20,
-              ),
+              Icon(Icons.notifications_none, color: Colors.white, size: 20),
               SizedBox(width: 8),
-              Text(
-                'Notifications',
-                style: TextStyle(color: Colors.white),
-              ),
+              Text('Notifications', style: TextStyle(color: Colors.white)),
             ],
           ),
-        ),
-      ],
+        );
+
+        if (compact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [heading, const SizedBox(height: 16), notifications],
+          );
+        }
+
+        return Row(
+          children: [
+            Expanded(child: heading),
+            const SizedBox(width: 16),
+            notifications,
+          ],
+        );
+      },
     );
   }
 
   Widget _buildWelcome() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(27),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF29215A),
-            Color(0xFF172B49),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 600;
+
+        final message = const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Welcome to API Change Guard',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            SizedBox(height: 10),
+            Text(
+              'Track API changes, review impact, and keep your integrations safe.',
+              style: TextStyle(color: Color(0xFFD1D5F0), fontSize: 14),
+            ),
           ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: const Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Welcome to API Change Guard',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 23,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                SizedBox(height: 10),
-                Text(
-                  'Track API changes, review impact, and keep your integrations safe.',
-                  style: TextStyle(
-                    color: Color(0xFFD1D5F0),
-                    fontSize: 14,
-                  ),
-                ),
-              ],
+        );
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(27),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF29215A), Color(0xFF172B49)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
           ),
-          SizedBox(width: 20),
-          Icon(
-            Icons.security,
-            color: Color(0xFFB9A5FF),
-            size: 65,
-          ),
-        ],
-      ),
+          child: compact
+              ? message
+              : Row(
+                  children: [
+                    Expanded(child: message),
+                    const SizedBox(width: 20),
+                    const Icon(
+                      Icons.security,
+                      color: Color(0xFFB9A5FF),
+                      size: 65,
+                    ),
+                  ],
+                ),
+        );
+      },
     );
   }
 
@@ -336,31 +331,25 @@ void _selectPage(String page) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final count = constraints.maxWidth < 650 ? 2 : 4;
-        final cardWidth =
-            (constraints.maxWidth - (count - 1) * 14) / count;
+        final cardWidth = (constraints.maxWidth - (count - 1) * 14) / count;
 
         final cards = [
-          _statCard(
-            'Total Projects',
-            '—',
-            Icons.folder_open,
-            purple,
-          ),
+          _statCard('Total Projects', '—', Icons.folder_open, purple),
           _statCard(
             'API Changes Detected',
-            '—',
+            'Ã¢â‚¬â€',
             Icons.sync_alt,
             const Color(0xFF38BDF8),
           ),
           _statCard(
             'Breaking Changes',
-            '—',
+            'Ã¢â‚¬â€',
             Icons.warning_amber,
             const Color(0xFFFBBF24),
           ),
           _statCard(
             'Critical Issues',
-            '—',
+            'Ã¢â‚¬â€',
             Icons.error_outline,
             const Color(0xFFF87171),
           ),
@@ -370,24 +359,14 @@ void _selectPage(String page) {
           spacing: 14,
           runSpacing: 14,
           children: cards
-              .map(
-                (card) => SizedBox(
-                  width: cardWidth,
-                  child: card,
-                ),
-              )
+              .map((card) => SizedBox(width: cardWidth, child: card))
               .toList(),
         );
       },
     );
   }
 
-  Widget _statCard(
-    String title,
-    String value,
-    IconData icon,
-    Color accent,
-  ) {
+  Widget _statCard(String title, String value, IconData icon, Color accent) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -409,13 +388,7 @@ void _selectPage(String page) {
             ),
           ),
           const SizedBox(height: 5),
-          Text(
-            title,
-            style: const TextStyle(
-              color: muted,
-              fontSize: 12,
-            ),
-          ),
+          Text(title, style: const TextStyle(color: muted, fontSize: 12)),
         ],
       ),
     );
@@ -425,14 +398,63 @@ void _selectPage(String page) {
     final statusColor = checkingBackend
         ? const Color(0xFFFBBF24)
         : backendConnected
-            ? const Color(0xFF34D399)
-            : const Color(0xFFF87171);
+        ? const Color(0xFF34D399)
+        : const Color(0xFFF87171);
 
     final statusText = checkingBackend
         ? 'Checking connection...'
         : backendConnected
-            ? 'Backend Connected'
-            : 'Backend Disconnected';
+        ? 'Backend Connected'
+        : 'Backend Disconnected';
+
+    final statusIcon = Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: statusColor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: checkingBackend
+          ? SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: statusColor,
+              ),
+            )
+          : Icon(
+              backendConnected ? Icons.check_circle_outline : Icons.cloud_off,
+              color: statusColor,
+              size: 25,
+            ),
+    );
+
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Backend Status',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(statusText, style: TextStyle(color: statusColor)),
+      ],
+    );
+
+    final retryButton = OutlinedButton.icon(
+      onPressed: checkingBackend
+          ? null
+          : () {
+              setState(() => checkingBackend = true);
+              _checkBackend();
+            },
+      icon: const Icon(Icons.refresh, size: 18),
+      label: const Text('Check again'),
+    );
 
     return Container(
       padding: const EdgeInsets.all(22),
@@ -441,63 +463,35 @@ void _selectPage(String page) {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: borderColor),
       ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: statusColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: checkingBackend
-                ? SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: statusColor,
-                    ),
-                  )
-                : Icon(
-                    backendConnected
-                        ? Icons.check_circle_outline
-                        : Icons.cloud_off,
-                    color: statusColor,
-                    size: 25,
-                  ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 430) {
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Backend Status',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
+                Row(
+                  children: [
+                    statusIcon,
+                    const SizedBox(width: 16),
+                    Expanded(child: details),
+                  ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  statusText,
-                  style: TextStyle(color: statusColor),
-                ),
+                const SizedBox(height: 14),
+                retryButton,
               ],
-            ),
-          ),
-          OutlinedButton.icon(
-            onPressed: checkingBackend
-                ? null
-                : () {
-                    setState(() => checkingBackend = true);
-                    _checkBackend();
-                  },
-            icon: const Icon(Icons.refresh, size: 18),
-            label: const Text('Check again'),
-          ),
-        ],
+            );
+          }
+
+          return Row(
+            children: [
+              statusIcon,
+              const SizedBox(width: 16),
+              Expanded(child: details),
+              const SizedBox(width: 8),
+              retryButton,
+            ],
+          );
+        },
       ),
     );
   }
@@ -518,8 +512,7 @@ void _selectPage(String page) {
         LayoutBuilder(
           builder: (context, constraints) {
             final count = constraints.maxWidth < 600 ? 1 : 3;
-            final width =
-                (constraints.maxWidth - (count - 1) * 14) / count;
+            final width = (constraints.maxWidth - (count - 1) * 14) / count;
 
             return Wrap(
               spacing: 14,
@@ -600,19 +593,12 @@ void _selectPage(String page) {
                     const SizedBox(height: 6),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: muted,
-                        fontSize: 12,
-                      ),
+                      style: const TextStyle(color: muted, fontSize: 12),
                     ),
                   ],
                 ),
               ),
-              const Icon(
-                Icons.arrow_forward_ios,
-                color: muted,
-                size: 14,
-              ),
+              const Icon(Icons.arrow_forward_ios, color: muted, size: 14),
             ],
           ),
         ),
@@ -644,23 +630,13 @@ void _selectPage(String page) {
           Center(
             child: Column(
               children: [
-                Icon(
-                  Icons.history,
-                  color: muted,
-                  size: 38,
-                ),
+                Icon(Icons.history, color: muted, size: 38),
                 SizedBox(height: 10),
-                Text(
-                  'No recent activity yet',
-                  style: TextStyle(color: muted),
-                ),
+                Text('No recent activity yet', style: TextStyle(color: muted)),
                 SizedBox(height: 5),
                 Text(
                   'Your API monitoring activity will appear here.',
-                  style: TextStyle(
-                    color: muted,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: muted, fontSize: 12),
                   textAlign: TextAlign.center,
                 ),
               ],

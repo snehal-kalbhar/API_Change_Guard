@@ -178,3 +178,72 @@ def test_extracts_python_source(upload_app):
 
     assert result["source_file_count"] == 1
     assert (source / "app.py").exists()
+
+
+def test_rejects_windows_path_traversal(upload_app):
+    archive = make_zip({
+        r"..\outside.dart": "unsafe",
+    })
+
+    with upload_app.app_context():
+        with pytest.raises(upload_service.SourceUploadError):
+            upload_service.save_project_zip(
+                str(uuid4()),
+                type("Upload", (), {
+                    "filename": "project.zip",
+                    "stream": archive,
+                })(),
+            )
+
+
+def test_rejects_too_many_zip_entries(upload_app):
+    archive = make_zip({
+        f"lib/file_{i}.dart": "class Example {}"
+        for i in range(21)
+    })
+
+    with upload_app.app_context():
+        with pytest.raises(upload_service.SourceUploadError):
+            upload_service.save_project_zip(
+                str(uuid4()),
+                type("Upload", (), {
+                    "filename": "project.zip",
+                    "stream": archive,
+                })(),
+            )
+
+
+def test_rejects_extracted_size_limit(upload_app):
+    archive = make_zip({
+        "lib/main.dart": "A" * (1024 * 1024 + 1),
+    })
+
+    with upload_app.app_context():
+        with pytest.raises(upload_service.SourceUploadError):
+            upload_service.save_project_zip(
+                str(uuid4()),
+                type("Upload", (), {
+                    "filename": "project.zip",
+                    "stream": archive,
+                })(),
+            )
+
+
+def test_failed_upload_does_not_leave_staging_directory(upload_app):
+    project_id = str(uuid4())
+    archive = make_zip({
+        "../outside.dart": "unsafe",
+    })
+
+    with upload_app.app_context():
+        with pytest.raises(upload_service.SourceUploadError):
+            upload_service.save_project_zip(
+                project_id,
+                type("Upload", (), {
+                    "filename": "project.zip",
+                    "stream": archive,
+                })(),
+            )
+
+    workspace = upload_service.WORKSPACE
+    assert not (workspace / f".{project_id}.uploading").exists()
