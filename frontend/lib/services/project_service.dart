@@ -1,4 +1,3 @@
-
 import '../core/network/api_client.dart';
 
 class ProjectService {
@@ -41,7 +40,6 @@ class ProjectService {
     return Map<String, dynamic>.from(result['project']);
   }
 
-
   // Upload the initial OpenAPI baseline.
   Future<Map<String, dynamic>> uploadBaseline({
     required String projectId,
@@ -71,15 +69,28 @@ class ProjectService {
 
     return Map<String, dynamic>.from(result);
   }
+    // Upload a frontend project ZIP.
+  Future<Map<String, dynamic>> uploadProjectSource({
+    required String projectId,
+    required List<int> bytes,
+    required String fileName,
+  }) async {
+    final result = await _client.uploadBytes(
+      '/projects/$projectId/source',
+      bytes: bytes,
+      fileName: fileName,
+    );
+
+    return Map<String, dynamic>.from(result);
+  }
+
   // Analyze frontend code for potentially affected files.
   Future<Map<String, dynamic>> analyzeImpact({
     required String projectId,
     required Map<String, dynamic> apiChanges,
     String? frontendPath,
   }) async {
-    final body = <String, dynamic>{
-      'api_changes': apiChanges,
-    };
+    final body = <String, dynamic>{'api_changes': apiChanges};
 
     if (frontendPath != null && frontendPath.trim().isNotEmpty) {
       body['frontend_path'] = frontendPath;
@@ -98,13 +109,10 @@ class ProjectService {
     required Map<String, dynamic> apiChange,
     required String sourceCode,
   }) async {
-    final result = await _client.post(
-      '/projects/$projectId/generate-fix',
-      {
-        'api_change': apiChange,
-        'source_code': sourceCode,
-      },
-    );
+    final result = await _client.post('/projects/$projectId/generate-fix', {
+      'api_change': apiChange,
+      'source_code': sourceCode,
+    });
     return Map<String, dynamic>.from(result);
   }
 }
