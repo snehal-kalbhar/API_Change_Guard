@@ -54,13 +54,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       Navigator.push(
         context,
-<<<<<<< HEAD
-        MaterialPageRoute(builder: (context) => const ProjectsScreen()),
-=======
-        MaterialPageRoute(
+                MaterialPageRoute(
           builder: (context) => const ProjectsScreen(),
         ),
->>>>>>> origin/main
       ).then((_) {
         if (mounted) {
           setState(() => selectedPage = 'Dashboard');
@@ -208,14 +204,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: selected ? Colors.white : muted,
-<<<<<<< HEAD
-                    fontWeight:
-                        selected ? FontWeight.w600 : FontWeight.normal,
-=======
-                    fontWeight: selected
+                                      fontWeight: selected
                         ? FontWeight.w600
                         : FontWeight.normal,
->>>>>>> origin/main
                   ),
                 ),
               ),
