@@ -207,3 +207,69 @@ def test_removed_response_field_is_breaking():
     assert report["total_changes"] == 1
     assert report["breaking_changes"] == 1
     assert report["changes"][0]["type"] == "response_field_removed"
+
+
+def test_removed_response_field_inside_array_is_breaking():
+    """Removing a field from array items should be a breaking change."""
+
+    old_spec = {
+        "paths": {
+            "/users": {
+                "get": {
+                    "responses": {
+                        "200": {
+                            "description": "Success",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {"type": "integer"},
+                                                "email": {"type": "string"},
+                                            },
+                                        },
+                                    }
+                                }
+                            },
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    new_spec = {
+        "paths": {
+            "/users": {
+                "get": {
+                    "responses": {
+                        "200": {
+                            "description": "Success",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {"type": "integer"},
+                                            },
+                                        },
+                                    }
+                                }
+                            },
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    report = detect_api_changes(old_spec, new_spec)
+
+    assert report["total_changes"] == 1
+    assert report["breaking_changes"] == 1
+    assert report["changes"][0]["type"] == "response_field_removed"
+    assert "email" in report["changes"][0]["message"]

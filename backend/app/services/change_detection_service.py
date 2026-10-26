@@ -224,8 +224,12 @@ def detect_api_changes(old_spec, new_spec):
                     old_schema = old_media.get("schema", {})
                     new_schema = new_media.get("schema", {})
 
-                    old_properties = old_schema.get("properties", {})
-                    new_properties = new_schema.get("properties", {})
+                    # Array responses store object fields under items.
+                    old_object_schema = old_schema.get("items", old_schema)
+                    new_object_schema = new_schema.get("items", new_schema)
+
+                    old_properties = old_object_schema.get("properties", {})
+                    new_properties = new_object_schema.get("properties", {})
 
                     for field in sorted(old_properties.keys() - new_properties.keys()):
                         add_change(
@@ -237,8 +241,8 @@ def detect_api_changes(old_spec, new_spec):
                             f"from {method.upper()} {path}."
                         )
 
-                    old_required = set(old_schema.get("required", []))
-                    new_required = set(new_schema.get("required", []))
+                    old_required = set(old_object_schema.get("required", []))
+                    new_required = set(new_object_schema.get("required", []))
 
                     for field in sorted(new_required - old_required):
                         if field in old_properties:
