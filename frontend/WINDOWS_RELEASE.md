@@ -52,7 +52,7 @@ From the repository root:
 
 $env:PYTHONPATH = "$PWD\backend"
 
-py -3.12 -m pytest .\backend\\tests -v
+py -3.12 -m pytest .\backend\tests -v
 
 ```
 
@@ -75,5 +75,3 @@ Keep `frontend.exe`, the Flutter runtime files, and the `data` directory togethe
 
 
 A successful build confirms compilation, not complete runtime functionality. Test backend connectivity and the main application workflows before distributing the release.
-
-
