@@ -1,22 +1,22 @@
-\# API Change Guard — Windows Release Guide
+﻿# API Change Guard - Windows Release Guide
 
 
 
-\## Prerequisites
+## Prerequisites
 
 
 
-\- Flutter SDK
+- Flutter SDK
 
-\- Visual Studio with Desktop development with C++
+- Visual Studio with Desktop development with C++
 
-\- Required MSVC build tools, CMake tools, and Windows SDK
+- Required MSVC build tools, CMake tools, and Windows SDK
 
-\- Python 3.12 for backend tests
+- Python 3.12 for backend tests
 
 
 
-\## Build the Windows release
+## Build the Windows release
 
 
 
@@ -40,7 +40,7 @@ flutter build windows --release
 
 
 
-\## Run backend tests
+## Run backend tests
 
 
 
@@ -50,15 +50,15 @@ From the repository root:
 
 ```powershell
 
-$env:PYTHONPATH = "$PWD\\backend"
+$env:PYTHONPATH = "$PWD\backend"
 
-py -3.12 -m pytest .\\backend\\tests -v
+py -3.12 -m pytest .\backend\\tests -v
 
 ```
 
 
 
-\## Release output
+## Release output
 
 
 
@@ -75,4 +75,5 @@ Keep `frontend.exe`, the Flutter runtime files, and the `data` directory togethe
 
 
 A successful build confirms compilation, not complete runtime functionality. Test backend connectivity and the main application workflows before distributing the release.
+
 
