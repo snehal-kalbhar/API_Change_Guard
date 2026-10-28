@@ -14,6 +14,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool backendConnected = false;
   bool checkingBackend = true;
   String selectedPage = 'Dashboard';
+  int totalProjects = 0;
+  bool loadingProjectCount = true;
 
   static const bg = Color(0xFF0B1020);
   static const sidebar = Color(0xFF101729);
@@ -26,6 +28,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _checkBackend();
+    _loadProjectCount();
   }
 
   Future<void> _checkBackend() async {
@@ -48,19 +51,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  // Loads the total number of projects from the backend.
+  Future<void> _loadProjectCount() async {
+    try {
+      final projects = await ProjectService().getProjects();
+
+      if (!mounted) return;
+
+      setState(() {
+        totalProjects = projects.length;
+        loadingProjectCount = false;
+      });
+    } catch (e) {
+      debugPrint('Failed to load project count: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        loadingProjectCount = false;
+      });
+    }
+  }
+
   void _selectPage(String page) {
     if (page == 'Projects' || page == 'API Changes') {
       setState(() => selectedPage = page);
 
       Navigator.push(
         context,
-                MaterialPageRoute(
+        MaterialPageRoute(
           builder: (context) => const ProjectsScreen(),
         ),
       ).then((_) {
-        if (mounted) {
-          setState(() => selectedPage = 'Dashboard');
-        }
+        if (!mounted) return;
+
+        setState(() => selectedPage = 'Dashboard');
+        _loadProjectCount();
       });
 
       return;
@@ -117,7 +143,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Container(
       width: 235,
       color: sidebar,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 28,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -153,7 +182,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             padding: EdgeInsets.only(left: 12, bottom: 12),
             child: Text(
               'WORKSPACE',
-              style: TextStyle(color: muted, fontSize: 11, letterSpacing: 1.5),
+              style: TextStyle(
+                color: muted,
+                fontSize: 11,
+                letterSpacing: 1.5,
+              ),
             ),
           ),
           _navItem(Icons.dashboard_outlined, 'Dashboard'),
@@ -195,7 +228,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: selected ? purple : muted),
+              Icon(
+                icon,
+                size: 20,
+                color: selected ? purple : muted,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -204,7 +241,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: selected ? Colors.white : muted,
-                                      fontWeight: selected
+                    fontWeight: selected
                         ? FontWeight.w600
                         : FontWeight.normal,
                   ),
@@ -216,8 +253,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
-
-
 
   Widget _buildHeader() {
     return LayoutBuilder(
@@ -244,7 +279,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         );
 
         final notifications = Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 13,
+            vertical: 10,
+          ),
           decoration: BoxDecoration(
             color: surface,
             borderRadius: BorderRadius.circular(12),
@@ -253,9 +291,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.notifications_none, color: Colors.white, size: 20),
+              Icon(
+                Icons.notifications_none,
+                color: Colors.white,
+                size: 20,
+              ),
               SizedBox(width: 8),
-              Text('Notifications', style: TextStyle(color: Colors.white)),
+              Text(
+                'Notifications',
+                style: TextStyle(color: Colors.white),
+              ),
             ],
           ),
         );
@@ -263,7 +308,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         if (compact) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [heading, const SizedBox(height: 16), notifications],
+            children: [
+              heading,
+              const SizedBox(height: 16),
+              notifications,
+            ],
           );
         }
 
@@ -297,7 +346,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             SizedBox(height: 10),
             Text(
               'Track API changes, review impact, and keep your integrations safe.',
-              style: TextStyle(color: Color(0xFFD1D5F0), fontSize: 14),
+              style: TextStyle(
+                color: Color(0xFFD1D5F0),
+                fontSize: 14,
+              ),
             ),
           ],
         );
@@ -308,7 +360,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             gradient: const LinearGradient(
-              colors: [Color(0xFF29215A), Color(0xFF172B49)],
+              colors: [
+                Color(0xFF29215A),
+                Color(0xFF172B49),
+              ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -335,25 +390,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final count = constraints.maxWidth < 650 ? 2 : 4;
-        final cardWidth = (constraints.maxWidth - (count - 1) * 14) / count;
+        final cardWidth =
+            (constraints.maxWidth - (count - 1) * 14) / count;
 
         final cards = [
-          _statCard('Total Projects', '—', Icons.folder_open, purple),
+          _statCard(
+            'Total Projects',
+            loadingProjectCount ? '...' : totalProjects.toString(),
+            Icons.folder_open,
+            purple,
+          ),
           _statCard(
             'API Changes Detected',
-            'Ã¢â‚¬â€',
+            '—',
             Icons.sync_alt,
             const Color(0xFF38BDF8),
           ),
           _statCard(
             'Breaking Changes',
-            'Ã¢â‚¬â€',
+            '—',
             Icons.warning_amber,
             const Color(0xFFFBBF24),
           ),
           _statCard(
             'Critical Issues',
-            'Ã¢â‚¬â€',
+            '—',
             Icons.error_outline,
             const Color(0xFFF87171),
           ),
@@ -363,14 +424,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
           spacing: 14,
           runSpacing: 14,
           children: cards
-              .map((card) => SizedBox(width: cardWidth, child: card))
+              .map(
+                (card) => SizedBox(
+                  width: cardWidth,
+                  child: card,
+                ),
+              )
               .toList(),
         );
       },
     );
   }
 
-  Widget _statCard(String title, String value, IconData icon, Color accent) {
+  Widget _statCard(
+    String title,
+    String value,
+    IconData icon,
+    Color accent,
+  ) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -392,7 +463,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
           const SizedBox(height: 5),
-          Text(title, style: const TextStyle(color: muted, fontSize: 12)),
+          Text(
+            title,
+            style: const TextStyle(color: muted, fontSize: 12),
+          ),
         ],
       ),
     );
@@ -402,14 +476,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final statusColor = checkingBackend
         ? const Color(0xFFFBBF24)
         : backendConnected
-        ? const Color(0xFF34D399)
-        : const Color(0xFFF87171);
+            ? const Color(0xFF34D399)
+            : const Color(0xFFF87171);
 
     final statusText = checkingBackend
         ? 'Checking connection...'
         : backendConnected
-        ? 'Backend Connected'
-        : 'Backend Disconnected';
+            ? 'Backend Connected'
+            : 'Backend Disconnected';
 
     final statusIcon = Container(
       padding: const EdgeInsets.all(12),
@@ -427,7 +501,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             )
           : Icon(
-              backendConnected ? Icons.check_circle_outline : Icons.cloud_off,
+              backendConnected
+                  ? Icons.check_circle_outline
+                  : Icons.cloud_off,
               color: statusColor,
               size: 25,
             ),
@@ -445,7 +521,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
         const SizedBox(height: 6),
-        Text(statusText, style: TextStyle(color: statusColor)),
+        Text(
+          statusText,
+          style: TextStyle(color: statusColor),
+        ),
       ],
     );
 
@@ -516,7 +595,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         LayoutBuilder(
           builder: (context, constraints) {
             final count = constraints.maxWidth < 600 ? 1 : 3;
-            final width = (constraints.maxWidth - (count - 1) * 14) / count;
+            final width =
+                (constraints.maxWidth - (count - 1) * 14) / count;
 
             return Wrap(
               spacing: 14,
@@ -597,12 +677,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const SizedBox(height: 6),
                     Text(
                       subtitle,
-                      style: const TextStyle(color: muted, fontSize: 12),
+                      style: const TextStyle(
+                        color: muted,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_ios, color: muted, size: 14),
+              const Icon(
+                Icons.arrow_forward_ios,
+                color: muted,
+                size: 14,
+              ),
             ],
           ),
         ),
@@ -636,11 +723,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Icon(Icons.history, color: muted, size: 38),
                 SizedBox(height: 10),
-                Text('No recent activity yet', style: TextStyle(color: muted)),
+                Text(
+                  'No recent activity yet',
+                  style: TextStyle(color: muted),
+                ),
                 SizedBox(height: 5),
                 Text(
                   'Your API monitoring activity will appear here.',
-                  style: TextStyle(color: muted, fontSize: 12),
+                  style: TextStyle(
+                    color: muted,
+                    fontSize: 12,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ],
