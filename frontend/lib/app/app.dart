@@ -6,7 +6,9 @@ import '../providers/project_provider.dart';
 import '../screens/dashboard/dashboard_screen.dart';
 
 class ApiChangeGuardApp extends StatelessWidget {
-  const ApiChangeGuardApp({super.key});
+  final Future<bool> Function()? ensureBackendRunning;
+
+  const ApiChangeGuardApp({super.key, this.ensureBackendRunning});
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +18,7 @@ class ApiChangeGuardApp extends StatelessWidget {
         title: 'API Change Guard',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.darkTheme,
-        home: const DashboardScreen(),
+        home: DashboardScreen(ensureBackendRunning: ensureBackendRunning),
       ),
     );
   }
