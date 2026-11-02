@@ -404,3 +404,53 @@ def test_service_rejects_ai_report_with_unsupported_filename(monkeypatch):
     assert result["ai_status"] == "unavailable"
     assert "lib/admin.dart" in result["ai_analysis"]
     assert result["frontend_analysis"] == frontend_result
+
+
+def test_service_accepts_markdown_formatted_ai_report_headings(monkeypatch):
+    """Accept valid AI reports with Markdown section headings."""
+
+    frontend_result = {
+        "affected_files": [
+            {
+                "file": "lib/api/users.dart",
+                "matched_changes": ["/api/users"],
+                "evidence": [
+                    {
+                        "line": 12,
+                        "text": 'client.get("/api/users");',
+                    }
+                ],
+            }
+        ]
+    }
+
+    monkeypatch.setattr(
+        service_module,
+        "analyze_frontend",
+        lambda **kwargs: frontend_result,
+    )
+
+    class MarkdownImpactAgent:
+        def analyze(self, api_change, affected_files):
+            return (
+                "## Summary\nPossible API impact.\n"
+                "## Findings\nThe endpoint matches the candidate file.\n"
+                "## Suggested fixes\nInspect and update the API call.\n"
+                "## Confidence\nMedium - requires verification.\n"
+                "## Limitations\nText matching cannot prove runtime failure."
+            )
+
+    monkeypatch.setattr(
+        service_module,
+        "ImpactAgent",
+        MarkdownImpactAgent,
+    )
+
+    result = service_module.ImpactAnalysisService().analyze(
+        frontend_path="unused-test-path",
+        api_change={"changes": []},
+    )
+
+    assert result["ai_status"] == "completed"
+    assert "## Summary" in result["ai_analysis"]
+    assert result["frontend_analysis"] == frontend_result

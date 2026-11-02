@@ -23,14 +23,28 @@ class ImpactAnalysisService:
         if not isinstance(report, str) or not report.strip():
             raise ValueError("AI returned an empty or invalid response.")
 
+
+        def normalize_heading(line):
+            line = line.strip()
+            line = re.sub(r"^#{1,6}\s*", "", line)
+            line = line.strip("*").strip()
+            return line.lower()
+
+        normalized_lines = [
+            normalize_heading(line)
+            for line in report.splitlines()
+        ]
+
         missing_sections = [
             section
             for section in self.REQUIRED_SECTIONS
             if not any(
-                line.strip().lower().startswith(section.lower() + ":")
-                for line in report.splitlines()
+                line == section.lower()
+                or line.startswith(section.lower() + ":")
+                for line in normalized_lines
             )
         ]
+
 
         if missing_sections:
             raise ValueError(

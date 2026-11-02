@@ -216,3 +216,305 @@ def test_generate_fix_rejects_invalid_verification_response(
 
     assert response.status_code == 200
     assert response.json["verification"]["verdict"] == "REJECTED"
+
+
+def test_generate_fix_automatically_loads_uploaded_source(
+    client, project_id, tmp_path, monkeypatch
+):
+    """Load an affected file from the uploaded project automatically."""
+
+    from app.routes import migration
+
+    source_root = tmp_path / "uploaded_project"
+    source_file = source_root / "lib" / "services" / "user_service.dart"
+    source_file.parent.mkdir(parents=True)
+
+    original_code = 'final response = client.get("/users");'
+    source_file.write_text(original_code, encoding="utf-8")
+
+    project = {
+        "source": {
+            "source_path": str(source_root),
+        }
+    }
+
+    monkeypatch.setattr(
+        migration,
+        "get_project_by_id",
+        lambda requested_id: project if requested_id == project_id else None,
+    )
+
+    api_change = {
+        "changes": [
+            {
+                "type": "breaking",
+                "severity": "high",
+                "path": "/users",
+                "method": "get",
+                "message": "User response schema changed",
+            }
+        ]
+    }
+
+    def fake_generate_fix(self, api_change, source_code):
+        assert source_code == original_code
+        return 'final response = client.get("/users");'
+
+    def fake_verify(self, api_change, original_code, fixed_code):
+        assert original_code == (
+            'final response = client.get("/users");'
+        )
+        return "VERIFIED\nThe proposed code was reviewed."
+
+    monkeypatch.setattr(
+        migration.MigrationAgent,
+        "generate_fix",
+        fake_generate_fix,
+    )
+    monkeypatch.setattr(
+        migration.VerificationAgent,
+        "verify",
+        fake_verify,
+    )
+
+    response = client.post(
+        f"/api/projects/{project_id}/generate-fix",
+        json={
+            "api_change": api_change,
+            "file_path": "lib/services/user_service.dart",
+        },
+    )
+
+
+    assert response.status_code == 200
+    assert response.json["success"] is True
+    assert response.json["file_path"] == (
+        "lib/services/user_service.dart"
+    )
+    assert response.json["original_code"] == original_code
+    assert response.json["verification"]["verdict"] == "VERIFIED"
+
+
+def test_generate_fix_rejects_source_path_traversal(
+    client, project_id, tmp_path, monkeypatch
+):
+    """Reject attempts to load files outside the uploaded project."""
+
+    from app.routes import migration
+
+    source_root = tmp_path / "uploaded_project"
+    source_root.mkdir()
+
+    project = {
+        "source": {
+            "source_path": str(source_root),
+        }
+    }
+
+    monkeypatch.setattr(
+        migration,
+        "get_project_by_id",
+        lambda requested_id: project if requested_id == project_id else None,
+    )
+
+    response = client.post(
+        f"/api/projects/{project_id}/generate-fix",
+        json={
+            "api_change": {
+                "changes": [
+                    {
+                        "path": "/users",
+                        "method": "get",
+                    }
+                ]
+            },
+            "file_path": "../outside.dart",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json["success"] is False
+    assert "path traversal" in response.json["error"].lower()
+
+
+def test_generate_fix_rejects_unaffected_source_file(
+    client, project_id, tmp_path, monkeypatch
+):
+    """Reject a valid source file that is not an affected candidate."""
+
+    from app.routes import migration
+
+    source_root = tmp_path / "uploaded_project"
+    source_root.mkdir()
+
+    source_file = source_root / "unrelated.dart"
+    source_file.write_text(
+        'final value = 100;',
+        encoding="utf-8",
+    )
+
+    project = {
+        "source": {
+            "source_path": str(source_root),
+        }
+    }
+
+    monkeypatch.setattr(
+        migration,
+        "get_project_by_id",
+        lambda requested_id: project if requested_id == project_id else None,
+    )
+
+    response = client.post(
+        f"/api/projects/{project_id}/generate-fix",
+        json={
+            "api_change": {
+                "changes": [
+                    {
+                        "path": "/users",
+                        "method": "get",
+                    }
+                ]
+            },
+            "file_path": "unrelated.dart",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json["success"] is False
+    assert "not identified as an affected candidate" in (
+        response.json["error"]
+    )
+
+def test_generate_fix_rejects_missing_source_directory(
+    client, project_id, tmp_path, monkeypatch
+):
+    """Return a client error when the uploaded source directory is missing."""
+
+    from app.routes import migration
+
+    missing_source_root = tmp_path / "deleted_uploaded_project"
+
+    project = {
+        "source": {
+            "source_path": str(missing_source_root),
+        }
+    }
+
+    monkeypatch.setattr(
+        migration,
+        "get_project_by_id",
+        lambda requested_id: project if requested_id == project_id else None,
+    )
+
+    response = client.post(
+        f"/api/projects/{project_id}/generate-fix",
+        json={
+            "api_change": {
+                "changes": [
+                    {
+                        "path": "/users",
+                        "method": "get",
+                    }
+                ]
+            },
+            "file_path": "lib/services/user_service.dart",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json["success"] is False
+    assert "source project directory is unavailable" in (
+        response.json["error"].lower()
+    )
+
+
+def test_generate_fix_rejects_unsupported_source_extension(
+    client, project_id, tmp_path, monkeypatch
+):
+    """Reject files whose extensions are not supported."""
+
+    from app.routes import migration
+
+    source_root = tmp_path / "uploaded_project"
+    source_root.mkdir()
+
+    source_file = source_root / "users.txt"
+    source_file.write_text(
+        'client.get("/users");',
+        encoding="utf-8",
+    )
+
+    project = {
+        "source": {
+            "source_path": str(source_root),
+        }
+    }
+
+    monkeypatch.setattr(
+        migration,
+        "get_project_by_id",
+        lambda requested_id: project if requested_id == project_id else None,
+    )
+
+    response = client.post(
+        f"/api/projects/{project_id}/generate-fix",
+        json={
+            "api_change": {
+                "changes": [
+                    {"path": "/users", "method": "get"}
+                ]
+            },
+            "file_path": "users.txt",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json["success"] is False
+    assert "file type is not supported" in response.json["error"].lower()
+
+
+def test_generate_fix_rejects_source_file_over_1mb(
+    client, project_id, tmp_path, monkeypatch
+):
+    """Reject affected source files larger than the configured limit."""
+
+    from app.routes import migration
+
+    source_root = tmp_path / "uploaded_project"
+    source_root.mkdir()
+
+    source_file = source_root / "users.dart"
+    source_code = (
+        'final response = client.get("/users");\n'
+        + (" " * (1024 * 1024))
+    )
+    source_file.write_text(source_code, encoding="utf-8")
+
+    project = {
+        "source": {
+            "source_path": str(source_root),
+        }
+    }
+
+    monkeypatch.setattr(
+        migration,
+        "get_project_by_id",
+        lambda requested_id: project if requested_id == project_id else None,
+    )
+
+    response = client.post(
+        f"/api/projects/{project_id}/generate-fix",
+        json={
+            "api_change": {
+                "changes": [
+                    {"path": "/users", "method": "get"}
+                ]
+            },
+            "file_path": "users.dart",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json["success"] is False
+    assert "exceeds the 1 mb limit" in response.json["error"].lower()
