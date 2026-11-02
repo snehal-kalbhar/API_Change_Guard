@@ -69,7 +69,8 @@ class ProjectService {
 
     return Map<String, dynamic>.from(result);
   }
-    // Upload a frontend project ZIP.
+
+  // Upload a frontend project ZIP.
   Future<Map<String, dynamic>> uploadProjectSource({
     required String projectId,
     required List<int> bytes,
@@ -107,12 +108,27 @@ class ProjectService {
   Future<Map<String, dynamic>> generateFix({
     required String projectId,
     required Map<String, dynamic> apiChange,
-    required String sourceCode,
+    String? sourceCode,
+    String? filePath,
   }) async {
-    final result = await _client.post('/projects/$projectId/generate-fix', {
+    final hasSourceCode = sourceCode != null && sourceCode.trim().isNotEmpty;
+    final hasFilePath = filePath != null && filePath.trim().isNotEmpty;
+
+    if (hasSourceCode == hasFilePath) {
+      throw ArgumentError('Provide exactly one of sourceCode or filePath.');
+    }
+
+    final body = <String, dynamic>{
       'api_change': apiChange,
-      'source_code': sourceCode,
-    });
+      if (hasSourceCode) 'source_code': sourceCode,
+      if (hasFilePath) 'file_path': filePath,
+    };
+
+    final result = await _client.post(
+      '/projects/$projectId/generate-fix',
+      body,
+    );
+
     return Map<String, dynamic>.from(result);
   }
 }

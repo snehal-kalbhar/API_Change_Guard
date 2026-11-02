@@ -1,4 +1,3 @@
-
 import 'package:flutter/foundation.dart';
 
 import '../models/project_model.dart';
@@ -31,13 +30,10 @@ class ProjectProvider extends ChangeNotifier {
             (project) => ProjectModel(
               id: project['id']?.toString() ?? '',
               name: project['name']?.toString() ?? '',
-              baseApiUrl:
-                  project['repository_url']?.toString() ?? '',
-              description:
-                  project['description']?.toString() ?? '',
-              createdAt: DateTime.tryParse(
-                    project['created_at']?.toString() ?? '',
-                  ) ??
+              baseApiUrl: project['repository_url']?.toString() ?? '',
+              description: project['description']?.toString() ?? '',
+              createdAt:
+                  DateTime.tryParse(project['created_at']?.toString() ?? '') ??
                   DateTime.now(),
             ),
           ),
@@ -86,14 +82,10 @@ class ProjectProvider extends ChangeNotifier {
         ProjectModel(
           id: project['id']?.toString() ?? '',
           name: project['name']?.toString() ?? cleanName,
-          baseApiUrl:
-              project['repository_url']?.toString() ?? cleanUrl,
-          description:
-              project['description']?.toString() ??
-                  description.trim(),
-          createdAt: DateTime.tryParse(
-                project['created_at']?.toString() ?? '',
-              ) ??
+          baseApiUrl: project['repository_url']?.toString() ?? cleanUrl,
+          description: project['description']?.toString() ?? description.trim(),
+          createdAt:
+              DateTime.tryParse(project['created_at']?.toString() ?? '') ??
               DateTime.now(),
         ),
       );
@@ -106,7 +98,8 @@ class ProjectProvider extends ChangeNotifier {
       return false;
     }
   }
-    // Upload a frontend project ZIP through the service.
+
+  // Upload a frontend project ZIP through the service.
   Future<Map<String, dynamic>> uploadProjectSource({
     required String projectId,
     required List<int> bytes,
@@ -132,7 +125,8 @@ class ProjectProvider extends ChangeNotifier {
   Future<Map<String, dynamic>> generateFix({
     required String projectId,
     required Map<String, dynamic> apiChange,
-    required String sourceCode,
+    String? sourceCode,
+    String? filePath,
   }) async {
     _errorMessage = null;
 
@@ -141,6 +135,7 @@ class ProjectProvider extends ChangeNotifier {
         projectId: projectId,
         apiChange: apiChange,
         sourceCode: sourceCode,
+        filePath: filePath,
       );
     } catch (error) {
       _errorMessage = 'Unable to generate fix: $error';

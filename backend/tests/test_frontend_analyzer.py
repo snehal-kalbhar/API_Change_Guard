@@ -218,3 +218,23 @@ def test_python_api_endpoint_is_detected(tmp_path):
 
     assert result["affected_files_count"] == 1
     assert result["affected_files"][0]["file"] == "users.py"
+from pathlib import Path
+
+def test_affected_file_paths_use_forward_slashes(tmp_path):
+    source_dir = tmp_path / "lib" / "services"
+    source_dir.mkdir(parents=True)
+
+    source_file = source_dir / "users.js"
+    source_file.write_text(
+        'client.get("/api/users");\n',
+        encoding="utf-8",
+    )
+
+    result = analyze_frontend(
+        tmp_path,
+        {"changes": [{"path": "/api/users", "method": "get"}]},
+    )
+
+    assert result["affected_files_count"] == 1
+    assert result["affected_files"][0]["file"] == "lib/services/users.js"
+    assert "\\" not in result["affected_files"][0]["file"]

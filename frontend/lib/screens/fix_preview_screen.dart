@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,7 +8,7 @@ class FixPreviewScreen extends StatefulWidget {
   final String projectId;
   final String projectName;
   final String filePath;
-  final String originalCode;
+  final String? originalCode;
   final Map<String, dynamic> apiChange;
 
   const FixPreviewScreen({
@@ -17,7 +16,7 @@ class FixPreviewScreen extends StatefulWidget {
     required this.projectId,
     required this.projectName,
     required this.filePath,
-    required this.originalCode,
+    this.originalCode,
     required this.apiChange,
   });
 
@@ -44,6 +43,13 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
 
   String _verdict = 'NOT RUN';
   bool? _originalCodeModified;
+  String? _originalCode;
+
+  @override
+  void initState() {
+    super.initState();
+    _originalCode = widget.originalCode;
+  }
 
   Future<void> _generateFix() async {
     if (widget.projectId.trim().isEmpty) {
@@ -51,8 +57,15 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
       return;
     }
 
-    if (widget.originalCode.trim().isEmpty) {
-      setState(() => _error = 'Original source code is empty.');
+    final hasManualSource =
+        widget.originalCode != null && widget.originalCode!.trim().isNotEmpty;
+
+    final hasFilePath = widget.filePath.trim().isNotEmpty;
+
+    if (!hasManualSource && !hasFilePath) {
+      setState(() {
+        _error = 'Original source code or a valid file path is required.';
+      });
       return;
     }
 
@@ -78,7 +91,8 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
       final result = await provider.generateFix(
         projectId: widget.projectId,
         apiChange: widget.apiChange,
-        sourceCode: widget.originalCode,
+        sourceCode: hasManualSource ? widget.originalCode : null,
+        filePath: hasManualSource ? null : widget.filePath,
       );
 
       if (!mounted) return;
@@ -91,17 +105,24 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
 
       final proposed = result['proposed_code'];
 
+      final returnedOriginal = result['original_code'];
+
       final explanation = verification is Map
           ? verification['explanation']?.toString()
           : null;
 
       setState(() {
+        if (returnedOriginal is String && returnedOriginal.trim().isNotEmpty) {
+          _originalCode = returnedOriginal;
+        }
+
         if (result['success'] == true &&
             proposed is String &&
             proposed.trim().isNotEmpty) {
           _proposedCode = proposed;
         } else {
-          _error = result['error']?.toString() ??
+          _error =
+              result['error']?.toString() ??
               'The backend did not return a usable proposal.';
         }
 
@@ -113,17 +134,15 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
 
         _verificationExplanation = explanation;
 
-        _originalCodeModified =
-            result['original_code_modified'] is bool
-                ? result['original_code_modified'] as bool
-                : null;
+        _originalCodeModified = result['original_code_modified'] is bool
+            ? result['original_code_modified'] as bool
+            : null;
       });
     } catch (error) {
       if (!mounted) return;
 
       setState(() {
-        _error =
-            'Unable to generate fix. Check backend connection.\n$error';
+        _error = 'Unable to generate fix. Check backend connection.\n$error';
         _verdict = 'NOT RUN';
       });
     } finally {
@@ -141,17 +160,11 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
       return;
     }
 
-    final originalName = widget.filePath
-        .split(RegExp(r'[/\\]'))
-        .last
-        .trim();
+    final originalName = widget.filePath.split(RegExp(r'[/\\]')).last.trim();
 
-    final safeName = originalName
-        .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final safeName = originalName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
 
-    final fileName = safeName.isEmpty
-        ? 'fixed_code.txt'
-        : 'fixed_$safeName';
+    final fileName = safeName.isEmpty ? 'fixed_code.txt' : 'fixed_$safeName';
 
     setState(() => _downloading = true);
 
@@ -179,9 +192,7 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Color get _verdictColor {
@@ -290,24 +301,23 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
                     builder: (context, constraints) {
                       final before = _codePanel(
                         title: 'BEFORE',
-                        code: widget.originalCode,
+                        code:
+                            _originalCode ??
+                            'Original source will be loaded when you generate the fix.',
                         accent: red,
                       );
 
                       final after = _codePanel(
                         title: 'AFTER',
-                        code: _proposedCode ??
+                        code:
+                            _proposedCode ??
                             'Generate a fix to see the proposed code.',
                         accent: green,
                       );
 
                       if (constraints.maxWidth < 850) {
                         return Column(
-                          children: [
-                            before,
-                            const SizedBox(height: 16),
-                            after,
-                          ],
+                          children: [before, const SizedBox(height: 16), after],
                         );
                       }
 
@@ -337,9 +347,8 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
                       ),
 
                       FilledButton.icon(
-                        onPressed: _proposedCode == null ||
-                                _loading ||
-                                _downloading
+                        onPressed:
+                            _proposedCode == null || _loading || _downloading
                             ? null
                             : _downloadFix,
                         style: FilledButton.styleFrom(
@@ -436,10 +445,7 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
 
   Widget _statusBadge(String text, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 7,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
@@ -465,10 +471,7 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
         border: Border.all(color: color.withValues(alpha: 0.4)),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Text(
-        message,
-        style: TextStyle(color: color),
-      ),
+      child: Text(message, style: TextStyle(color: color)),
     );
   }
 
@@ -491,9 +494,7 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: border),
-              ),
+              border: Border(bottom: BorderSide(color: border)),
             ),
             child: Row(
               children: [
@@ -501,10 +502,7 @@ class _FixPreviewScreenState extends State<FixPreviewScreen> {
                 const SizedBox(width: 8),
                 Text(
                   title,
-                  style: TextStyle(
-                    color: accent,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(color: accent, fontWeight: FontWeight.bold),
                 ),
               ],
             ),
