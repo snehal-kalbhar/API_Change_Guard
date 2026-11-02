@@ -4,6 +4,9 @@ from pathlib import Path
 from uuid import uuid4
 from datetime import datetime, timezone
 
+
+
+
 # backend/data/projects.json
 DATA_FILE = Path(__file__).resolve().parents[2] / "data" / "projects.json"
 
@@ -101,3 +104,55 @@ def save_project_source(project_id, source_metadata):
             return project
 
     return None
+
+
+def save_project_comparison(project_id, comparison):
+    """Save a comparison report and impact analysis for a project."""
+    projects = _read_projects()
+
+    for project in projects:
+        if project["id"] == project_id:
+            comparisons = project.setdefault("comparisons", [])
+            comparisons.append(comparison)
+            _write_projects(projects)
+            return comparison
+
+    return None
+
+
+def get_project_comparisons(project_id):
+    """Return all saved comparisons for one project."""
+    project = get_project_by_id(project_id)
+
+    if project is None:
+        return None
+
+    return project.get("comparisons", [])
+
+
+def get_project_comparison(project_id, comparison_id):
+    """Return one saved comparison belonging to a project."""
+    comparisons = get_project_comparisons(project_id)
+
+    if comparisons is None:
+        return None
+
+    return next(
+        (
+            comparison
+            for comparison in comparisons
+            if comparison.get("comparison_id") == comparison_id
+        ),
+        None,
+    )
+
+
+def get_all_comparisons():
+    """Return all saved comparisons across all projects."""
+    comparisons = []
+
+    for project in _read_projects():
+        for comparison in project.get("comparisons", []):
+            comparisons.append(comparison)
+
+    return comparisons

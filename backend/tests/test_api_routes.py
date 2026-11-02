@@ -194,6 +194,40 @@ paths:
 
     assert Path(captured["frontend_path"]).is_absolute()
     assert Path(captured["frontend_path"]).resolve() == expected_path
+        # Verify that the comparison was saved with its metadata.
+    comparison_id = compare_response.json["comparison_id"]
+    created_at = compare_response.json["created_at"]
+
+    assert comparison_id
+    assert created_at
+
+    saved_project = saved_project_response.json["project"]
+    comparisons = saved_project.get("comparisons", [])
+
+    assert len(comparisons) == 1
+    assert comparisons[0]["comparison_id"] == comparison_id
+    assert comparisons[0]["created_at"] == created_at
+    assert "change_report" in comparisons[0]
+    assert "impact_analysis" in comparisons[0]
+
+    # Verify persistence by creating another Flask app instance.
+    from app.services import project_service
+
+    restarted_app = create_app()
+    restarted_app.config["TESTING"] = True
+
+    with restarted_app.test_client() as restarted_client:
+        restarted_response = restarted_client.get(
+            f"/api/projects/{project_id}"
+        )
+
+    assert restarted_response.status_code == 200
+
+    restarted_project = restarted_response.json["project"]
+    restarted_comparisons = restarted_project.get("comparisons", [])
+
+    assert len(restarted_comparisons) == 1
+    assert restarted_comparisons[0]["comparison_id"] == comparison_id
 
 
 def test_upload_javascript_project_returns_detected_technology(
@@ -340,3 +374,98 @@ def test_upload_python_project_returns_detected_technology(
     assert response.json["success"] is True
     assert response.json["source_file_count"] == 1
     assert "python" in response.json["detected_technologies"]
+
+def test_project_comparison_history_endpoint(client):
+    """History endpoint should return saved comparison summaries."""
+
+    from app.services.project_service import save_project_comparison
+
+    project_response = client.post(
+        "/api/projects",
+        json={
+            "name": "Comparison History Test",
+            "description": "Test comparison history",
+            "repository_url": "",
+        },
+    )
+
+    assert project_response.status_code == 201
+    project_id = project_response.json["project"]["id"]
+
+    comparison = {
+        "comparison_id": "comparison-history-001",
+        "project_id": project_id,
+        "created_at": "2026-11-02T12:00:00Z",
+        "total_changes": 5,
+        "breaking_changes": 3,
+        "potentially_breaking_changes": 1,
+        "non_breaking_changes": 1,
+        "change_report": {"changes": ["sample change"]},
+        "impact_analysis": {"status": "completed"},
+    }
+
+    save_project_comparison(project_id, comparison)
+
+    response = client.get(
+        f"/api/projects/{project_id}/comparisons"
+    )
+
+    assert response.status_code == 200
+    assert response.json["success"] is True
+    assert response.json["project_id"] == project_id
+    assert response.json["count"] == 1
+
+    history_item = response.json["comparisons"][0]
+
+    assert history_item["comparison_id"] == "comparison-history-001"
+    assert history_item["total_changes"] == 5
+    assert history_item["breaking_changes"] == 3
+    assert history_item["potentially_breaking_changes"] == 1
+    assert history_item["non_breaking_changes"] == 1
+
+
+def test_project_comparison_details_endpoint(client):
+    """Details endpoint should return the complete saved comparison."""
+
+    from app.services.project_service import save_project_comparison
+
+    project_response = client.post(
+        "/api/projects",
+        json={
+            "name": "Comparison Details Test",
+            "description": "Test comparison details",
+            "repository_url": "",
+        },
+    )
+
+    assert project_response.status_code == 201
+    project_id = project_response.json["project"]["id"]
+    comparison_id = "comparison-details-001"
+
+    comparison = {
+        "comparison_id": comparison_id,
+        "project_id": project_id,
+        "created_at": "2026-11-02T12:00:00Z",
+        "total_changes": 5,
+        "breaking_changes": 3,
+        "potentially_breaking_changes": 1,
+        "non_breaking_changes": 1,
+        "change_report": {"changes": ["sample change"]},
+        "impact_analysis": {"status": "completed"},
+    }
+
+    save_project_comparison(project_id, comparison)
+
+    response = client.get(
+        f"/api/projects/{project_id}/comparisons/{comparison_id}"
+    )
+
+    assert response.status_code == 200
+    assert response.json["success"] is True
+
+    saved_comparison = response.json["comparison"]
+
+    assert saved_comparison["comparison_id"] == comparison_id
+    assert saved_comparison["project_id"] == project_id
+    assert saved_comparison["change_report"] == comparison["change_report"]
+    assert saved_comparison["impact_analysis"] == comparison["impact_analysis"]

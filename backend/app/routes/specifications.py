@@ -1,4 +1,5 @@
-
+from uuid import uuid4
+from datetime import datetime, timezone
 from pathlib import Path
 
 from flask import Blueprint, jsonify, request
@@ -7,7 +8,9 @@ from werkzeug.utils import secure_filename
 from app.services.project_service import (
     get_project_by_id,
     save_project_baseline,
+    save_project_comparison,
 )
+
 from app.services.spec_service import (
     create_baseline,
     parse_openapi_file,
@@ -225,79 +228,55 @@ def compare_api_specification(project_id):
                 ),
             }
 
-    return jsonify({
-        "success": True,
+    comparison_id = str(uuid4())
+    created_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+    new_spec_version = (
+        new_spec.get("info", {}).get("version")
+        or new_spec.get("openapi")
+        or new_spec.get("swagger")
+    )
+
+    comparison = {
+        "comparison_id": comparison_id,
         "project_id": project_id,
+        "created_at": created_at,
         "baseline_version": baseline["version"],
-        "new_spec_version": (
-            new_spec.get("info", {}).get("version")
-            or new_spec.get("openapi")
-            or new_spec.get("swagger")
+        "new_spec_version": new_spec_version,
+        "total_changes": report.get("total_changes", 0),
+        "breaking_changes": report.get("breaking_changes", 0),
+        "potentially_breaking_changes": report.get(
+            "potentially_breaking_changes", 0
         ),
-        "report": report,
+        "non_breaking_changes": report.get("non_breaking_changes", 0),
+        "change_report": report,
         "impact_analysis": impact_result,
-    }), 200
-
-@specifications_bp.post("/projects/<project_id>/impact-analysis")
-def analyze_frontend_impact(project_id):
-    """Analyze frontend files against API changes supplied by the client."""
-
-    project = get_project_by_id(project_id)
-
-    if project is None:
-        return jsonify({
-            "success": False,
-            "error": "Project not found.",
-        }), 404
-
-    data = request.get_json(silent=True)
-
-    if not isinstance(data, dict):
-        return jsonify({
-            "success": False,
-            "error": "Send a valid JSON request body.",
-        }), 400
-
-    api_changes = data.get("api_changes")
-    frontend_path = data.get("frontend_path", "frontend")
-
-    if not isinstance(api_changes, dict):
-        return jsonify({
-            "success": False,
-            "error": "'api_changes' must be a JSON object.",
-        }), 400
-
-    if not isinstance(api_changes.get("changes"), list):
-        return jsonify({
-            "success": False,
-            "error": "'api_changes' must contain a 'changes' list.",
-        }), 400
-
-    if not isinstance(frontend_path, str) or not frontend_path.strip():
-        return jsonify({
-            "success": False,
-            "error": "'frontend_path' must be a non-empty string.",
-        }), 400
+    }
 
     try:
-        service = ImpactAnalysisService()
-        result = service.analyze(
-            frontend_path=frontend_path,
-            api_change=api_changes,
+        saved_comparison = save_project_comparison(
+            project_id,
+            comparison,
         )
-    except ValueError as exc:
+    except (OSError, RuntimeError):
         return jsonify({
             "success": False,
-            "error": str(exc),
-        }), 400
-    except Exception:
-        return jsonify({
-            "success": False,
-            "error": "Impact analysis failed unexpectedly.",
+            "error": "Could not save the comparison.",
         }), 500
+
+    if saved_comparison is None:
+        return jsonify({
+            "success": False,
+            "error": "Project not found while saving comparison.",
+        }), 404
 
     return jsonify({
         "success": True,
         "project_id": project_id,
-        "result": result,
+        "comparison_id": comparison_id,
+        "created_at": created_at,
+        "baseline_version": baseline["version"],
+        "new_spec_version": new_spec_version,
+        "report": report,
+        "impact_analysis": impact_result,
     }), 200
