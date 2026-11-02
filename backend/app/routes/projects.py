@@ -5,8 +5,11 @@ from app.services.project_service import (
     create_project,
     get_all_projects,
     get_project_by_id,
+    get_project_comparisons,
+    get_project_comparison,
     save_project_source,
 )
+
 from app.services.project_detector import detect_project_technologies
 from app.services.source_upload_service import (
     SourceUploadError,
@@ -179,3 +182,79 @@ def upload_project_source(project_id):
             "success": False,
             "error": "Could not process or save the uploaded project.",
         }), 500
+
+
+@projects_bp.get("/projects/<project_id>/comparisons")
+def list_project_comparisons(project_id):
+    """Return comparison history for one project."""
+
+    try:
+        comparisons = get_project_comparisons(project_id)
+    except (OSError, RuntimeError):
+        return jsonify({
+            "success": False,
+            "error": "Could not read comparison history.",
+        }), 500
+
+    if comparisons is None:
+        return jsonify({
+            "success": False,
+            "error": "Project not found.",
+        }), 404
+
+    comparisons = sorted(
+        comparisons,
+        key=lambda item: item.get("created_at", ""),
+        reverse=True,
+    )
+
+    history = []
+
+    for comparison in comparisons:
+        history.append({
+            "comparison_id": comparison.get("comparison_id"),
+            "project_id": comparison.get("project_id"),
+            "created_at": comparison.get("created_at"),
+            "total_changes": comparison.get("total_changes", 0),
+            "breaking_changes": comparison.get("breaking_changes", 0),
+            "potentially_breaking_changes": comparison.get(
+                "potentially_breaking_changes", 0
+            ),
+            "non_breaking_changes": comparison.get(
+                "non_breaking_changes", 0
+            ),
+        })
+
+    return jsonify({
+        "success": True,
+        "project_id": project_id,
+        "count": len(history),
+        "comparisons": history,
+    }), 200
+
+
+@projects_bp.get("/projects/<project_id>/comparisons/<comparison_id>")
+def get_project_comparison_details(project_id, comparison_id):
+    """Return complete details of one saved comparison."""
+
+    try:
+        comparison = get_project_comparison(
+            project_id,
+            comparison_id,
+        )
+    except (OSError, RuntimeError):
+        return jsonify({
+            "success": False,
+            "error": "Could not read comparison details.",
+        }), 500
+
+    if comparison is None:
+        return jsonify({
+            "success": False,
+            "error": "Project or comparison not found.",
+        }), 404
+
+    return jsonify({
+        "success": True,
+        "comparison": comparison,
+    }), 200
