@@ -7,15 +7,17 @@ from werkzeug.utils import secure_filename
 from app.services.project_service import (
     get_project_by_id,
     save_project_baseline,
+    save_project_comparison,
 )
+
 from app.services.spec_service import (
     create_baseline,
     parse_openapi_file,
 )
 
 from app.services.change_detection_service import detect_api_changes
-
 from app.services.impact_analysis_service import ImpactAnalysisService
+
 
 specifications_bp = Blueprint("specifications", __name__)
 
@@ -25,7 +27,8 @@ MAX_FILE_SIZE = 2 * 1024 * 1024  # 2 MB
 
 @specifications_bp.post("/projects/<project_id>/baseline")
 def upload_baseline(project_id):
-    """Validate and save the initial OpenAPI baseline."""
+    """Validate and save the initial API baseline."""
+
     project = get_project_by_id(project_id)
 
     if project is None:
@@ -56,7 +59,10 @@ def upload_baseline(project_id):
             "error": "Invalid filename.",
         }), 400
 
-    extension = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    extension = (
+        "." + filename.rsplit(".", 1)[-1].lower()
+        if "." in filename else ""
+    )
 
     if extension not in ALLOWED_EXTENSIONS:
         return jsonify({
@@ -82,16 +88,19 @@ def upload_baseline(project_id):
         spec = parse_openapi_file(file_bytes)
         baseline = create_baseline(project, spec, filename)
         saved_project = save_project_baseline(project_id, baseline)
+
     except ValueError as exc:
         return jsonify({
             "success": False,
             "error": str(exc),
         }), 400
+
     except FileExistsError:
         return jsonify({
             "success": False,
             "error": "This project already has a baseline.",
         }), 409
+
     except (OSError, RuntimeError):
         return jsonify({
             "success": False,
@@ -115,6 +124,7 @@ def upload_baseline(project_id):
         },
     }), 201
 
+
 @specifications_bp.post("/projects/<project_id>/compare")
 def compare_api_specification(project_id):
     """Compare a new OpenAPI specification with the saved baseline."""
@@ -124,7 +134,7 @@ def compare_api_specification(project_id):
     if project is None:
         return jsonify({
             "success": False,
-            "error": "Project not found."
+            "error": "Project not found.",
         }), 404
 
     baseline = project.get("baseline")
@@ -132,7 +142,7 @@ def compare_api_specification(project_id):
     if baseline is None:
         return jsonify({
             "success": False,
-            "error": "No API baseline exists for this project."
+            "error": "No API baseline exists for this project.",
         }), 409
 
     uploaded_file = request.files.get("file")
@@ -140,7 +150,7 @@ def compare_api_specification(project_id):
     if uploaded_file is None or not uploaded_file.filename:
         return jsonify({
             "success": False,
-            "error": "Please upload a new OpenAPI file using the 'file' field."
+            "error": "Please upload a new OpenAPI file using the 'file' field.",
         }), 400
 
     filename = secure_filename(uploaded_file.filename)
@@ -148,7 +158,7 @@ def compare_api_specification(project_id):
     if not filename:
         return jsonify({
             "success": False,
-            "error": "Invalid filename."
+            "error": "Invalid filename.",
         }), 400
 
     extension = (
@@ -159,7 +169,7 @@ def compare_api_specification(project_id):
     if extension not in ALLOWED_EXTENSIONS:
         return jsonify({
             "success": False,
-            "error": "Only .json, .yaml, and .yml files are supported."
+            "error": "Only .json, .yaml, and .yml files are supported.",
         }), 400
 
     file_bytes = uploaded_file.stream.read(MAX_FILE_SIZE + 1)
@@ -167,30 +177,32 @@ def compare_api_specification(project_id):
     if not file_bytes:
         return jsonify({
             "success": False,
-            "error": "The uploaded file is empty."
+            "error": "The uploaded file is empty.",
         }), 400
 
     if len(file_bytes) > MAX_FILE_SIZE:
         return jsonify({
             "success": False,
-            "error": "File exceeds the 2 MB limit."
+            "error": "File exceeds the 2 MB limit.",
         }), 413
+
     try:
         new_spec = parse_openapi_file(file_bytes)
 
         report = detect_api_changes(
             baseline["spec"],
-            new_spec
+            new_spec,
         )
 
     except ValueError as exc:
         return jsonify({
             "success": False,
-            "error": str(exc)
+            "error": str(exc),
         }), 400
 
-    # Analyze the source project uploaded by the frontend developer.
+    # Analyze the uploaded frontend source project.
     source_metadata = project.get("source")
+
     frontend_path = (
         source_metadata.get("source_path")
         if isinstance(source_metadata, dict)
@@ -205,18 +217,22 @@ def compare_api_specification(project_id):
                 "or re-upload it if its extracted source directory is missing."
             ),
         }
+
     else:
         try:
             service = ImpactAnalysisService()
+
             impact_result = service.analyze(
                 frontend_path=frontend_path,
                 api_change=report,
             )
+
         except ValueError as exc:
             impact_result = {
                 "status": "unavailable",
                 "message": str(exc),
             }
+
         except Exception:
             impact_result = {
                 "status": "unavailable",
@@ -224,6 +240,25 @@ def compare_api_specification(project_id):
                     "Frontend impact analysis could not be completed."
                 ),
             }
+
+    # Save the comparison so migration/Fix Preview can retrieve it.
+    try:
+        comparison = save_project_comparison(
+            project_id,
+            report,
+        )
+
+    except (OSError, RuntimeError):
+        return jsonify({
+            "success": False,
+            "error": "Could not save API comparison.",
+        }), 500
+
+    if comparison is None:
+        return jsonify({
+            "success": False,
+            "error": "Project not found while saving comparison.",
+        }), 404
 
     return jsonify({
         "success": True,
@@ -237,6 +272,7 @@ def compare_api_specification(project_id):
         "report": report,
         "impact_analysis": impact_result,
     }), 200
+
 
 @specifications_bp.post("/projects/<project_id>/impact-analysis")
 def analyze_frontend_impact(project_id):
@@ -281,15 +317,18 @@ def analyze_frontend_impact(project_id):
 
     try:
         service = ImpactAnalysisService()
+
         result = service.analyze(
             frontend_path=frontend_path,
             api_change=api_changes,
         )
+
     except ValueError as exc:
         return jsonify({
             "success": False,
             "error": str(exc),
         }), 400
+
     except Exception:
         return jsonify({
             "success": False,

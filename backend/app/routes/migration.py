@@ -1,11 +1,123 @@
+
+from pathlib import Path
+
 from flask import Blueprint, jsonify, request
 
-from app.services.project_service import get_project_by_id
+from app.services.project_service import (
+    get_project_by_id,
+    get_project_comparisons,
+)
+from app.analyzers.frontend_analyzer import analyze_frontend
 from app.ai.migration_agent import MigrationAgent
 from app.ai.verification_agent import VerificationAgent
 
 
 migration_bp = Blueprint("migration", __name__)
+
+
+@migration_bp.get("/projects/<project_id>/fix-preview-data")
+def get_fix_preview_data(project_id):
+    """Return latest API changes and an affected source file for Fix Preview."""
+
+    project = get_project_by_id(project_id)
+
+    if project is None:
+        return jsonify({
+            "success": False,
+            "error": "Project not found.",
+        }), 404
+
+    source = project.get("source")
+
+    if not isinstance(source, dict) or not source.get("source_path"):
+        return jsonify({
+            "success": False,
+            "error": "Upload a source project ZIP first.",
+        }), 409
+
+    source_root = Path(source["source_path"]).resolve()
+
+    if not source_root.is_dir():
+        return jsonify({
+            "success": False,
+            "error": "Uploaded source directory is missing. Re-upload the source ZIP.",
+        }), 404
+
+    comparisons = get_project_comparisons(project_id)
+
+    if not comparisons:
+        return jsonify({
+            "success": False,
+            "error": "No API comparison found. Run Compare API first.",
+        }), 409
+
+    latest_comparison = max(
+        comparisons,
+        key=lambda item: item.get("created_at", ""),
+    )
+
+    api_change = latest_comparison.get("change_report")
+
+    if not isinstance(api_change, dict) or not isinstance(
+        api_change.get("changes"), list
+    ):
+        return jsonify({
+            "success": False,
+            "error": "Latest comparison does not contain valid API changes.",
+        }), 422
+
+    try:
+        analysis = analyze_frontend(
+            frontend_path=str(source_root),
+            api_changes=api_change,
+        )
+    except (ValueError, OSError) as exc:
+        return jsonify({
+            "success": False,
+            "error": str(exc),
+        }), 422
+
+    affected_files = analysis.get("affected_files", [])
+
+    if not affected_files:
+        return jsonify({
+            "success": False,
+            "error": (
+                "No source file matched the changed API endpoints. "
+                "Check the API paths and uploaded source code."
+            ),
+            "analysis": analysis,
+        }), 404
+
+    selected_file = affected_files[0]
+    relative_path = selected_file.get("file")
+    file_path = (source_root / relative_path).resolve()
+
+    if not file_path.is_relative_to(source_root) or not file_path.is_file():
+        return jsonify({
+            "success": False,
+            "error": "Selected source file is invalid.",
+        }), 422
+
+    try:
+        original_code = file_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return jsonify({
+            "success": False,
+            "error": "Could not read the selected source file.",
+        }), 422
+
+    return jsonify({
+        "success": True,
+        "project_id": project_id,
+        "project_name": project.get("name", ""),
+        "file_path": relative_path,
+        "original_code": original_code,
+        "api_change": api_change,
+        "comparison_id": latest_comparison.get("comparison_id"),
+        "affected_files_count": len(affected_files),
+        "message": "Fix Preview data loaded successfully.",
+    }), 200
 
 
 @migration_bp.post("/projects/<project_id>/generate-fix")

@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,8 +11,12 @@ class ApiChangeGuardApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => ProjectProvider(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => ProjectProvider()..loadProjects(),
+        ),
+      ],
       child: MaterialApp(
         title: 'API Change Guard',
         debugShowCheckedModeBanner: false,

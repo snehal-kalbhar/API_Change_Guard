@@ -16,6 +16,22 @@ class ProjectProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
+  final Map<String, List<Map<String, dynamic>>> _comparisonHistory = {};
+  final Map<String, bool> _historyLoading = {};
+  final Map<String, String?> _historyErrors = {};
+
+  List<Map<String, dynamic>> getComparisonHistory(String projectId) {
+    return List.unmodifiable(_comparisonHistory[projectId] ?? []);
+  }
+
+  bool isHistoryLoading(String projectId) {
+    return _historyLoading[projectId] ?? false;
+  }
+
+  String? historyError(String projectId) {
+    return _historyErrors[projectId];
+  }
+
   Future<void> loadProjects() async {
     _isLoading = true;
     _errorMessage = null;
@@ -29,16 +45,18 @@ class ProjectProvider extends ChangeNotifier {
         ..addAll(
           result.map(
             (project) => ProjectModel(
-              id: project['id']?.toString() ?? '',
+              id: project['id']?.toString() ??
+                  project['project_id']?.toString() ??
+                  '',
               name: project['name']?.toString() ?? '',
-              baseApiUrl:
-                  project['repository_url']?.toString() ?? '',
-              description:
-                  project['description']?.toString() ?? '',
+              baseApiUrl: project['repository_url']?.toString() ?? '',
+              description: project['description']?.toString() ?? '',
               createdAt: DateTime.tryParse(
                     project['created_at']?.toString() ?? '',
                   ) ??
                   DateTime.now(),
+              hasBaseline: project['has_baseline'] == true,
+              hasSource: project['has_source'] == true,
             ),
           ),
         );
@@ -47,6 +65,48 @@ class ProjectProvider extends ChangeNotifier {
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> loadComparisonHistory(String projectId) async {
+    _historyLoading[projectId] = true;
+    _historyErrors[projectId] = null;
+    notifyListeners();
+
+    try {
+      final result = await _service.getComparisonHistory(projectId);
+      final dynamic records = result['comparisons'] ?? result['history'] ?? [];
+
+      if (records is List) {
+        _comparisonHistory[projectId] = records
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+      } else {
+        _comparisonHistory[projectId] = [];
+      }
+    } catch (error) {
+      _historyErrors[projectId] =
+          'Unable to load comparison history: $error';
+    } finally {
+      _historyLoading[projectId] = false;
+      notifyListeners();
+    }
+  }
+
+  // Fetch automatic Fix Preview data.
+  Future<Map<String, dynamic>> getFixPreviewData(
+    String projectId,
+  ) async {
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      return await _service.getFixPreviewData(projectId);
+    } catch (error) {
+      _errorMessage = 'Unable to load Fix Preview data: $error';
+      notifyListeners();
+      rethrow;
     }
   }
 
@@ -84,17 +144,19 @@ class ProjectProvider extends ChangeNotifier {
 
       _projects.add(
         ProjectModel(
-          id: project['id']?.toString() ?? '',
+          id: project['id']?.toString() ??
+              project['project_id']?.toString() ??
+              '',
           name: project['name']?.toString() ?? cleanName,
-          baseApiUrl:
-              project['repository_url']?.toString() ?? cleanUrl,
-          description:
-              project['description']?.toString() ??
-                  description.trim(),
+          baseApiUrl: project['repository_url']?.toString() ?? cleanUrl,
+          description: project['description']?.toString() ??
+              description.trim(),
           createdAt: DateTime.tryParse(
                 project['created_at']?.toString() ?? '',
               ) ??
               DateTime.now(),
+          hasBaseline: project['has_baseline'] == true,
+          hasSource: project['has_source'] == true,
         ),
       );
 
@@ -106,7 +168,7 @@ class ProjectProvider extends ChangeNotifier {
       return false;
     }
   }
-    // Upload a frontend project ZIP through the service.
+
   Future<Map<String, dynamic>> uploadProjectSource({
     required String projectId,
     required List<int> bytes,
@@ -127,8 +189,6 @@ class ProjectProvider extends ChangeNotifier {
     }
   }
 
-  // Generate a proposed fix through the existing service.
-  // The original source code is not modified by this method.
   Future<Map<String, dynamic>> generateFix({
     required String projectId,
     required Map<String, dynamic> apiChange,

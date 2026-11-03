@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/project_model.dart';
 import '../../services/project_service.dart';
+import '../fix_input_screen.dart';
 
 class ProjectComparisonScreen extends StatefulWidget {
   final ProjectModel project;
@@ -72,54 +73,52 @@ class _ProjectComparisonScreenState
   }
 
   // Select an OpenAPI JSON or YAML file.
+  Future<void> _pickFile() async {
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json', 'yaml', 'yml'],
+      );
 
+      // This version of file_picker returns a List directly.
+      if (files.isEmpty) return;
 
-Future<void> _pickFile() async {
-  try {
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['json', 'yaml', 'yml'],
-    );
+      final picked = files.first;
+      final bytes = await picked.readAsBytes();
 
-    if (files.isEmpty) return;
+      final extension = picked.name.contains('.')
+          ? picked.name.split('.').last.toLowerCase()
+          : '';
 
-    final picked = files.first;
-    final bytes = await picked.readAsBytes();
+      if (!['json', 'yaml', 'yml'].contains(extension)) {
+        _showMessage('Please select a JSON or YAML file.');
+        return;
+      }
 
-    final extension = picked.name.contains('.')
-        ? picked.name.split('.').last.toLowerCase()
-        : '';
+      if (bytes.isEmpty) {
+        _showMessage('The selected file is empty.');
+        return;
+      }
 
-    if (!['json', 'yaml', 'yml'].contains(extension)) {
-      _showMessage('Please select a JSON or YAML file.');
-      return;
+      if (bytes.length > _maxFileSize) {
+        _showMessage('File size must be 2 MB or less.');
+        return;
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _selectedFileBytes = bytes;
+        _selectedFileName = picked.name;
+        _result = null;
+        _errorMessage = null;
+      });
+    } catch (error) {
+      _showMessage('Could not select file: $error');
     }
-
-    if (bytes.isEmpty) {
-      _showMessage('The selected file is empty.');
-      return;
-    }
-
-    if (bytes.length > _maxFileSize) {
-      _showMessage('File size must be 2 MB or less.');
-      return;
-    }
-
-    if (!mounted) return;
-
-    setState(() {
-      _selectedFileBytes = bytes;
-      _selectedFileName = picked.name;
-      _result = null;
-      _errorMessage = null;
-    });
-  } catch (error) {
-    _showMessage('Could not select file: $error');
   }
-}
 
-
-  // Upload the baseline or compare a new specification.
+  // Upload baseline or compare a new specification.
   Future<void> _processFile() async {
     final bytes = _selectedFileBytes;
     final fileName = _selectedFileName;
@@ -150,12 +149,14 @@ Future<void> _pickFile() async {
       final Map<String, dynamic> response;
 
       if (hadBaseline) {
+        // Compare new API with saved baseline.
         response = await _service.compareSpecification(
           projectId: widget.project.id,
           bytes: bytes,
           fileName: fileName,
         );
       } else {
+        // First upload the baseline.
         response = await _service.uploadBaseline(
           projectId: widget.project.id,
           bytes: bytes,
@@ -172,8 +173,37 @@ Future<void> _pickFile() async {
         _selectedFileName = null;
       });
 
+      // Refresh project after baseline upload.
       if (!hadBaseline) {
         await _loadProject();
+        return;
+      }
+
+      // Open Fix Input screen after successful comparison.
+      if (response['success'] == true) {
+        final report = response['report'];
+        final changes =
+            report is Map ? report['changes'] : null;
+
+        if (changes is List && changes.isNotEmpty) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => FixInputScreen(
+                project: widget.project,
+              ),
+            ),
+          );
+        } else {
+          _showMessage(
+            'No API changes detected. No fix is required.',
+          );
+        }
+      } else {
+        _showMessage(
+          response['error']?.toString() ??
+              'API comparison was unsuccessful.',
+        );
       }
     } catch (error) {
       if (!mounted) return;

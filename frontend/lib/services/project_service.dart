@@ -1,15 +1,19 @@
+
 import '../core/network/api_client.dart';
 
 class ProjectService {
   final ApiClient _client = ApiClient();
 
-  // Check whether the backend is running.
   Future<Map<String, dynamic>> healthCheck() async {
     final result = await _client.get('/health');
     return Map<String, dynamic>.from(result);
   }
 
-  // Fetch all registered projects for the dashboard.
+  Future<Map<String, dynamic>> getDashboardSummary() async {
+    final result = await _client.get('/dashboard/summary');
+    return Map<String, dynamic>.from(result);
+  }
+
   Future<List<Map<String, dynamic>>> getProjects() async {
     final result = await _client.get('/projects');
     final projects = result['projects'] as List<dynamic>;
@@ -19,7 +23,6 @@ class ProjectService {
         .toList();
   }
 
-  // Create a project using the dashboard's expected interface.
   Future<Map<String, dynamic>> createProject({
     required String name,
     required String baseApiUrl,
@@ -34,13 +37,41 @@ class ProjectService {
     return Map<String, dynamic>.from(result['project']);
   }
 
-  // Fetch one project's details.
   Future<Map<String, dynamic>> getProject(String projectId) async {
     final result = await _client.get('/projects/$projectId');
     return Map<String, dynamic>.from(result['project']);
   }
 
-  // Upload the initial OpenAPI baseline.
+  Future<Map<String, dynamic>> getComparisonHistory(
+    String projectId,
+  ) async {
+    final result = await _client.get(
+      '/projects/$projectId/comparisons',
+    );
+    return Map<String, dynamic>.from(result);
+  }
+
+  Future<Map<String, dynamic>> getComparisonDetails({
+    required String projectId,
+    required String comparisonId,
+  }) async {
+    final result = await _client.get(
+      '/projects/$projectId/comparisons/$comparisonId',
+    );
+    return Map<String, dynamic>.from(result);
+  }
+
+  // Fetch automatic data for Fix Preview.
+  Future<Map<String, dynamic>> getFixPreviewData(
+    String projectId,
+  ) async {
+    final result = await _client.get(
+      '/projects/$projectId/fix-preview-data',
+    );
+
+    return Map<String, dynamic>.from(result);
+  }
+
   Future<Map<String, dynamic>> uploadBaseline({
     required String projectId,
     required List<int> bytes,
@@ -51,11 +82,9 @@ class ProjectService {
       bytes: bytes,
       fileName: fileName,
     );
-
     return Map<String, dynamic>.from(result);
   }
 
-  // Compare a new OpenAPI specification with the baseline.
   Future<Map<String, dynamic>> compareSpecification({
     required String projectId,
     required List<int> bytes,
@@ -66,10 +95,9 @@ class ProjectService {
       bytes: bytes,
       fileName: fileName,
     );
-
     return Map<String, dynamic>.from(result);
   }
-    // Upload a frontend project ZIP.
+
   Future<Map<String, dynamic>> uploadProjectSource({
     required String projectId,
     required List<int> bytes,
@@ -80,17 +108,17 @@ class ProjectService {
       bytes: bytes,
       fileName: fileName,
     );
-
     return Map<String, dynamic>.from(result);
   }
 
-  // Analyze frontend code for potentially affected files.
   Future<Map<String, dynamic>> analyzeImpact({
     required String projectId,
     required Map<String, dynamic> apiChanges,
     String? frontendPath,
   }) async {
-    final body = <String, dynamic>{'api_changes': apiChanges};
+    final body = <String, dynamic>{
+      'api_changes': apiChanges,
+    };
 
     if (frontendPath != null && frontendPath.trim().isNotEmpty) {
       body['frontend_path'] = frontendPath;
@@ -103,16 +131,18 @@ class ProjectService {
     return Map<String, dynamic>.from(result);
   }
 
-  // Propose a fix without modifying the original source file.
   Future<Map<String, dynamic>> generateFix({
     required String projectId,
     required Map<String, dynamic> apiChange,
     required String sourceCode,
   }) async {
-    final result = await _client.post('/projects/$projectId/generate-fix', {
-      'api_change': apiChange,
-      'source_code': sourceCode,
-    });
+    final result = await _client.post(
+      '/projects/$projectId/generate-fix',
+      {
+        'api_change': apiChange,
+        'source_code': sourceCode,
+      },
+    );
     return Map<String, dynamic>.from(result);
   }
 }
